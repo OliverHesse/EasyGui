@@ -31,11 +31,11 @@ public class EasyOverlayLayer implements IEasyScreen, LayeredDraw.Layer {
     double oldMouseY;
     int oldWidth;
     int oldHeight;
+    double oldGuiScale = 1.0;
     public EasyOverlayLayer(UIFrame frame, EasyOverlayType type){
         this.frame = frame;
         this.type = type;
         NeoForge.EVENT_BUS.register(this);
-
     }
 
     @Override
@@ -50,12 +50,13 @@ public class EasyOverlayLayer implements IEasyScreen, LayeredDraw.Layer {
         MouseHandler handler = Minecraft.getInstance().mouseHandler;
         int width =  Minecraft.getInstance().getWindow().getWidth();
         int height =  Minecraft.getInstance().getWindow().getHeight();
-        if(width != oldWidth || height != oldHeight){
+        double scale = Minecraft.getInstance().getWindow().getGuiScale();
+        if(width != oldWidth || height != oldHeight || oldGuiScale != scale){
             frame.onWindowResize(Minecraft.getInstance());
             oldWidth = width;
             oldHeight = height;
+            oldGuiScale = scale;
         }
-        double scale = Minecraft.getInstance().getWindow().getGuiScale();
 
         getUIFrame().mouseMoved(Minecraft.getInstance().mouseHandler.xpos()/scale,Minecraft.getInstance().mouseHandler.ypos()/scale);
 
