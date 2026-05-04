@@ -13,9 +13,17 @@ Links
 Planned Features
 TBD
 
-more planned features int the future. but that's all i can think of off the top of my head
 
 Installation
-TBD
+I have not set up a mave repo yet so for now you need to use Jitpack 
+
+make sure to include this in repositories
+```gradle
+   maven { url 'https://jitpack.io/' }
+```
+then this in dependencies
+```gradle
+  implementation 'com.github.OliverHesse:EasyGui:{ver}'
+```
 
 feel free to either contact me directly or open an issue if there are any problems
