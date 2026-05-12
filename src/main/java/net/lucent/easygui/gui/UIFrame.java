@@ -32,6 +32,8 @@ public class UIFrame {
     private RenderableElement highestPriorityHoveredElement;
     private RenderableElement focusedElement;
 
+    private boolean shouldRenderLabels;
+
     private String carriedItemSlot;
 
     public UIFrame(){
@@ -114,13 +116,14 @@ public class UIFrame {
         tooltip.getPositioning().setX(x);
         tooltip.getPositioning().setY(y);
     }
+    public void setShouldRenderLabels(boolean state){shouldRenderLabels = state;}
     //======================= GETTERS =======================
 
     public RenderableElement getRoot(){return root;}
     public EasyTooltip getTooltip(){return tooltip;}
     public boolean isUsingMinecraftScale(){return this.useMinecraftScale;}
     public boolean shouldPauseGame(){return this.pauseGame;}
-
+    public boolean shouldRenderLabels(){return shouldRenderLabels;}
     public int getHeight(){
         return isUsingMinecraftScale() ? Minecraft.getInstance().getWindow().getGuiScaledHeight() : Minecraft.getInstance().getWindow().getHeight();
 
@@ -166,6 +169,18 @@ public class UIFrame {
         guiGraphics.pose().popPose();
         tooltip = null;
     }
+
+    /**
+     * an access point for allowing elements to control label rendering behaviour
+     * @param guiGraphics
+     * @param mouseX
+     * @param mouseY
+     * @return true = allow default behaviour, false = cancel default behaviour
+     */
+    public boolean renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY){
+        return true;
+    }
+
     //todo
     public boolean renderItemTooltip(GuiGraphics guiGraphics, AbstractContainerScreen<?> screen, int x, int y){
         if (screen.getMenu().getCarried().isEmpty() && screen.hoveredSlot != null && screen.hoveredSlot.hasItem()) {

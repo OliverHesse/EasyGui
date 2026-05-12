@@ -24,6 +24,13 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
+    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        if(getUIFrame().shouldRenderLabels() && getUIFrame().renderLabels(guiGraphics,mouseX,mouseY)){
+            super.renderLabels(guiGraphics, mouseX, mouseY);
+        }
+
+
+    }@Override
     protected void renderTooltip(GuiGraphics guiGraphics, int x, int y) {
 
         if(!getUIFrame().renderItemTooltip(guiGraphics,this,x,y)) super.renderTooltip(guiGraphics, x, y);

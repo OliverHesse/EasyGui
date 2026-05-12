@@ -64,6 +64,7 @@ public class EasyScreen extends Screen implements IEasyScreen{
         getUIFrame().mouseMoved(mouseX,mouseY);
     }
 
+    
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         boolean result = getUIFrame().mouseDragged(mouseX,mouseY,button,dragX,dragY);
