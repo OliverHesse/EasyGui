@@ -7,11 +7,13 @@ import net.lucent.easygui.gui.layout.positioning.context.PositioningContexts;
 import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
 import net.lucent.easygui.gui.layout.transform.Transform;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
-import net.lucent.easygui.util.BoundChecker;
-import net.minecraft.client.gui.GuiGraphics;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.world.phys.Vec2;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -77,31 +79,31 @@ public class RenderableElement {
         this.height = height;
     }
 
-    public Vec2 getGlobalPoint(){
-        Vector3f position = getCompletePositioningMatrix().transformPosition(new Vector3f(0,0,0));
-        return new Vec2(position.x,position.y);
+    public Vector2f getGlobalPoint(){
+
+        return getCompletePositioningMatrix().transformPosition(new Vector2f());
     }
     //the point x+width,y+height;
-    public Vec2 getGlobalCornerPoint(){
-        Matrix4f point = new Matrix4f(getCompletePositioningMatrix()).translate(getWidth(),getHeight(),0);
-        Vector3f position = point.mul(getTransformMatrix()).transformPosition(new Vector3f(0,0,0));
-        return new Vec2(position.x,position.y);
+    public Vector2f getGlobalCornerPoint(){
+        Matrix3x2f finalTransformation = new Matrix3x2f();
+        getCompletePositioningMatrix().translate(getWidth(),getHeight(),finalTransformation);
+        return finalTransformation.mul(getTransformMatrix()).transformPosition(new Vector2f());
     }
-    public boolean isPointBounded(GuiGraphics guiGraphics,double x,double y){
+    public boolean isPointBounded(GuiGraphicsExtractor guiGraphics,double x,double y){
         if(!guiGraphics.containsPointInScissor((int) x, (int) y)) return false;
         return isPointBounded(x,y);
     }
     public boolean isPointBounded(double x,double y){
 
-        Vec2 p1 = getGlobalPoint();
+        Vector2f p1 = getGlobalPoint();
 
-        Vec2 p2 = getGlobalCornerPoint();
+        Vector2f p2 = getGlobalCornerPoint();
 
-        Vec2 mousePos = new Vec2((float) x,(float)y);
+        Vector2f mousePos = new Vector2f((float) x,(float)y);
         return mousePos.x > p1.x && mousePos.y > p1.y && mousePos.x < p2.x && mousePos.y < p2.y;
     }
 
-    public boolean isFullyCulled(GuiGraphics guiGraphics){
+    public boolean isFullyCulled(GuiGraphicsExtractor guiGraphics){
         return false;
         /*TODO fix
         Vec2 point1 = getGlobalPoint();
@@ -132,14 +134,14 @@ public class RenderableElement {
     public Transform getTransform(){return this.transform;}
 
     //returns total transform including scale and rotation
-    public Matrix4f getTransformMatrix(){
+    public Matrix3x2f getTransformMatrix(){
         return transform.getTransformMatrix();
     }
     //returns only positioning transform
-    public Matrix4f getPositioningMatrix(){
+    public Matrix3x2f getPositioningMatrix(){
         return positioning.getPositionMatrix();
     }
-    public Matrix4f getCompletePositioningMatrix(){return positioning.getCompletePositionMatrix();}
+    public Matrix3x2f getCompletePositioningMatrix(){return positioning.getCompletePositionMatrix();}
 
     /**
      *
@@ -160,18 +162,17 @@ public class RenderableElement {
         this.transform = transform;
     }
 
-    public Matrix4f globalToLocalMatrix(){
-        return new Matrix4f(getCompletePositioningMatrix()).mul(getTransformMatrix()).invert();
+    public Matrix3x2f globalToLocalMatrix(){
+        Matrix3x2f transformMatrix = new Matrix3x2f();
+        getCompletePositioningMatrix().mul(getTransformMatrix(),transformMatrix);
+        return  transformMatrix.invert();
     }
-    public Vec2 globalToLocalPositionPoint(float mouseX, float mouseY){
-        Vector3f point = (new Matrix4f(getCompletePositioningMatrix())).invert().transformPosition(new Vector3f(mouseX,mouseY,0));
-        return new Vec2(point.x,point.y);
+    public Vector2f globalToLocalPositionPoint(float mouseX, float mouseY){
+        return  new Matrix3x2f(getCompletePositioningMatrix()).invert().transformPosition(new Vector2f(mouseX,mouseY));
     }
-    public Vec2 globalToLocalPoint(float mouseX, float mouseY){
-        Vector3f point =  (new Matrix4f(getCompletePositioningMatrix().mul(getTransformMatrix()))).invert().transformPosition(
-                new Vector3f(mouseX,mouseY,0)
-        );
-        return new Vec2(point.x,point.y);
+    public Vector2f globalToLocalPoint(float mouseX, float mouseY){
+        Matrix3x2f transform = new Matrix3x2f(getCompletePositioningMatrix()).mul(getTransformMatrix()).invert();
+        return transform.transformPosition(new Vector2f(mouseX,mouseY));
     }
 
     //================= GETTERS =======================
@@ -263,37 +264,37 @@ public class RenderableElement {
 
 
     //================== RUNTIME ======================
-    protected void run(GuiGraphics guiGraphics,int mouseX,int mouseY, float partialTick){
+    protected void run(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){
         clearChildAdditionBuffer();
         clearChildRemovalBuffer();
 
         if(!isActive()) return;
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().mulPose(getPositioningMatrix());
-        guiGraphics.pose().mulPose(getTransformMatrix());
+
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().mul(getPositioningMatrix());
+        guiGraphics.pose().mul(getTransformMatrix());
 
         renderTick(guiGraphics,mouseX,mouseY,partialTick);
 
         if(!isVisible()){
-            guiGraphics.pose().popPose();
+            guiGraphics.pose().popMatrix();
             return;
         }
 
-        guiGraphics.pose().translate(0,0,getZIndex());
         render(guiGraphics,mouseX,mouseY,partialTick);
 
         if(shouldCull()) createCullRegion(guiGraphics);
         runChildren(guiGraphics,mouseX,mouseY,partialTick);
         if(shouldCull()) disableCullRegion(guiGraphics);
 
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
     }
 
     //run event when not active
-    public void renderTick(GuiGraphics guiGraphics,int mouseX,int mouseY, float partialTick){}
+    public void renderTick(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){}
     //run only when active
-    public void render(GuiGraphics guiGraphics,int mouseX,int mouseY, float partialTick){}
-    public void runChildren(GuiGraphics guiGraphics,int mouseX,int mouseY, float partialTick){
+    public void render(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){}
+    public void runChildren(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){
         for(RenderableElement child:getChildren()){
             child.run(guiGraphics,mouseX,mouseY,partialTick);
         }
@@ -301,12 +302,12 @@ public class RenderableElement {
 
     public void onRemove(){}
 
-    public void createCullRegion(GuiGraphics guiGraphics){
-        Vec2 p1 = getGlobalPoint();
-        Vec2 p2 = getGlobalCornerPoint();
+    public void createCullRegion(GuiGraphicsExtractor guiGraphics){
+        Vector2f p1 = getGlobalPoint();
+        Vector2f p2 = getGlobalCornerPoint();
         guiGraphics.enableScissor((int) p1.x, (int) p1.y, (int) p2.x, (int) p2.y);
     }
-    public void disableCullRegion(GuiGraphics guiGraphics){
+    public void disableCullRegion(GuiGraphicsExtractor guiGraphics){
         guiGraphics.disableScissor();
     }
     //====================== EVENTS ============================
@@ -390,7 +391,7 @@ public class RenderableElement {
         used to get the top most rendered element at a point.
         mainly used for mouse click, move, release and pressed events
      */
-    public RenderableElement getHighestPriorityChildWithBoundedPoint(GuiGraphics guiGraphics,int x,int y){
+    public RenderableElement getHighestPriorityChildWithBoundedPoint(GuiGraphicsExtractor guiGraphics,int x,int y){
 
         RenderableElement element = null;
         for(RenderableElement child : getPriorityOrderedChildren()){

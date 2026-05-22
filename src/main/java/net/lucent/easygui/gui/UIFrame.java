@@ -7,10 +7,16 @@ import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.type.EasyKeyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -23,7 +29,7 @@ public class UIFrame {
     private RenderableElement root;
     private EasyTooltip tooltip;
 
-    private Matrix4f baseTransform;
+    private Matrix3x2f baseTransform;
     private boolean useMinecraftScale = true;
 
     private final HashMap<String,RenderableElement> idMap = new HashMap<>();
@@ -46,7 +52,7 @@ public class UIFrame {
     }
 
     public void updateBaseTransform(){
-        baseTransform = new Matrix4f();
+        baseTransform = new Matrix3x2f();
         if(!isUsingMinecraftScale()) baseTransform.scale((float) (1/getMinecraftScale()));
 
     }
@@ -136,7 +142,7 @@ public class UIFrame {
         because i am not calculating the elements transform using the actual guiGraphics pose
         this is needed so it actually includes the scale in the pose
      */
-    public Matrix4f getBaseTransform() {
+    public Matrix3x2f getBaseTransform() {
 
         return baseTransform;
     }
@@ -150,23 +156,23 @@ public class UIFrame {
         return carriedItemSlot;
     }
     //========================= RUNTIME ==========================
-    public void run(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick){
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().mulPose(getBaseTransform());
+    public void run(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick){
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().mul(getBaseTransform());
 
         highestPriorityHoveredElement =  root.getHighestPriorityChildWithBoundedPoint(guiGraphics,mouseX,mouseY);
 
 
         if(root != null) root.run(guiGraphics,mouseX,mouseY,partialTick);
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
         //TODO run tooltip
         if(tooltip == null) return;
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0,0,4000);
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(0,0);
         tooltip.getPositioning().setX(mouseX);
         tooltip.getPositioning().setY(mouseY);
         tooltip.run(guiGraphics,mouseX,mouseY,partialTick);
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
         tooltip = null;
     }
 
@@ -177,66 +183,65 @@ public class UIFrame {
      * @param mouseY
      * @return true = allow default behaviour, false = cancel default behaviour
      */
-    public boolean renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY){
+    public boolean renderLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY){
         return true;
     }
 
     //todo
-    public boolean renderItemTooltip(GuiGraphics guiGraphics, AbstractContainerScreen<?> screen, int x, int y){
+    public boolean renderItemTooltip(GuiGraphicsExtractor guiGraphics, AbstractContainerScreen<?> screen, int x, int y){
         if (screen.getMenu().getCarried().isEmpty() && screen.hoveredSlot != null && screen.hoveredSlot.hasItem()) {
 
-            guiGraphics.pose().pushPose();
+            guiGraphics.pose().pushMatrix();
             if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
                 RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
-                guiGraphics.pose().translate(x,y,0);
-                guiGraphics.pose().mulPose(element.getTransformMatrix());
-                guiGraphics.pose().translate(0,0,element.getTotalZIndex());
+                guiGraphics.pose().translate(x,y);
+                guiGraphics.pose().mul(element.getTransformMatrix());
+
                 if(!element.isVisible() || !element.isActive()){
-                    guiGraphics.pose().popPose();
+                    guiGraphics.pose().popMatrix();
                     return true;
                 }
             }
 
             ItemStack itemstack = screen.hoveredSlot.getItem();
-            guiGraphics.renderTooltip(Minecraft.getInstance().font, screen.getTooltipFromContainerItem(itemstack), itemstack.getTooltipImage(), itemstack, 0,0);
-            guiGraphics.pose().popPose();
+            guiGraphics.setTooltipForNextFrame(screen.getFont(), screen.getTooltipFromContainerItem(itemstack), itemstack.getTooltipImage(), itemstack, x, y, (Identifier)itemstack.get(DataComponents.TOOLTIP_STYLE));
+            guiGraphics.pose().popMatrix();
             return true;
 
 
         }
         return false;
     }
-    public boolean renderItemSlot(GuiGraphics guiGraphics,Slot slot){
+    public boolean renderItemSlot(GuiGraphicsExtractor guiGraphics,Slot slot){
         if(hasRenderableLinkedToSlot(slot.index)){
-            guiGraphics.pose().pushPose();
+            guiGraphics.pose().popMatrix();
             RenderableElement element = getSlotLinkedRenderable(slot.index);
-            guiGraphics.pose().mulPose(element.getCompletePositioningMatrix());
-            guiGraphics.pose().mulPose(element.getTransformMatrix());
-            guiGraphics.pose().translate(0,0,element.getTotalZIndex());
+            guiGraphics.pose().mul(element.getCompletePositioningMatrix());
+            guiGraphics.pose().mul(element.getTransformMatrix());
             return element.isVisible() && element.isActive();
         }
         return false;
 
     }
-    public boolean renderHoveredItemSlot(GuiGraphics guiGraphics,Slot slot, int mouseX, int mouseY, float partialTick){
-        if(hasRenderableLinkedToSlot(slot.index)){
-            guiGraphics.pose().pushPose();
-            RenderableElement element = getSlotLinkedRenderable(slot.index);
-            guiGraphics.pose().mulPose(element.getCompletePositioningMatrix());
-            guiGraphics.pose().mulPose(element.getTransformMatrix());
+    public boolean renderHoveredItemSlot(GuiGraphicsExtractor guiGraphics,AbstractContainerScreen<?> screen){
+        if(screen.hoveredSlot != null && screen.hoveredSlot.hasItem()){
+            if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
+                guiGraphics.pose().pushMatrix();
+                RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
+                guiGraphics.pose().mul(element.getCompletePositioningMatrix());
+                guiGraphics.pose().mul(element.getTransformMatrix());
 
-            guiGraphics.pose().translate(0,0,element.getTotalZIndex());
-            return element.isVisible() && element.isActive();
+                return element.isVisible() && element.isActive();
+            }
         }
         return false;
     }
-    public boolean renderFloatingItem(GuiGraphics guiGraphics, ItemStack stack, int x, int y, String text){
+    public boolean renderFloatingItem(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y, String text){
         if(carriedItemSlot != null) {
-            guiGraphics.pose().pushPose();
+            guiGraphics.pose().pushMatrix();
             RenderableElement renderable = getElementById(carriedItemSlot);
-            guiGraphics.pose().translate(x,y,0);
-            guiGraphics.pose().mulPose(renderable.getTransformMatrix());
-            guiGraphics.pose().translate(0,0,renderable.getTotalZIndex());
+            guiGraphics.pose().translate(x,y);
+            guiGraphics.pose().mul(renderable.getTransformMatrix());
             return true;
         }
         return false;
@@ -258,20 +263,22 @@ public class UIFrame {
     }
 
     //===================================== EVENT HANDLER================================
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        EasyEvent globalEvent = EasyMouseEvent.MouseDownEvent(highestPriorityHoveredElement,mouseX,mouseY,button,true);
+    public boolean mouseClicked(MouseButtonEvent event,boolean doubleClicked) {
+
+
+        EasyEvent globalEvent = EasyMouseEvent.MouseDownEvent(highestPriorityHoveredElement,event,doubleClicked,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(highestPriorityHoveredElement == null) return false;
-        EasyEvent targetedEvent = EasyMouseEvent.MouseDownEvent(highestPriorityHoveredElement,mouseX,mouseY,button);
+        EasyEvent targetedEvent = EasyMouseEvent.MouseDownEvent(highestPriorityHoveredElement,event,doubleClicked);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        EasyEvent globalEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,mouseX,mouseY,button,true);
+    public boolean mouseReleased(MouseButtonEvent event) {
+        EasyEvent globalEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
         if(highestPriorityHoveredElement == null) return false;
-        EasyEvent targetedEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,mouseX,mouseY,button);
+        EasyEvent targetedEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,event);
         EventHandler.runEvent(targetedEvent);
 
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
@@ -288,12 +295,12 @@ public class UIFrame {
 
     }
 
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        EasyEvent globalEvent = EasyMouseEvent.MouseDragEvent(highestPriorityHoveredElement,mouseX,mouseY,button,dragX,dragY,true);
+    public boolean mouseDragged(MouseButtonEvent event,double dragX, double dragY) {
+        EasyEvent globalEvent = EasyMouseEvent.MouseDragEvent(highestPriorityHoveredElement,event,dragX,dragY,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(highestPriorityHoveredElement == null) return false;
-        EasyEvent targetedEvent = EasyMouseEvent.MouseDragEvent(highestPriorityHoveredElement,mouseX,mouseY,button,dragX,dragY);
+        EasyEvent targetedEvent = EasyMouseEvent.MouseDragEvent(highestPriorityHoveredElement,event,dragX,dragY);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
@@ -308,23 +315,23 @@ public class UIFrame {
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
 
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        EasyEvent globalEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,keyCode,scanCode,modifiers,true);
+    public boolean keyPressed(KeyEvent event) {
+        EasyEvent globalEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(focusedElement == null) return false;
-        EasyEvent targetedEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,keyCode,scanCode,modifiers);
+        EasyEvent targetedEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,event);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
 
 
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,keyCode,scanCode,modifiers,true);
+    public boolean keyReleased(KeyEvent event) {
+        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(focusedElement == null) return false;
-        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,keyCode,scanCode,modifiers);
+        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,event);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }

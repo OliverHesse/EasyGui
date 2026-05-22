@@ -4,6 +4,7 @@ import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.type.EasyEvent;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
@@ -13,11 +14,10 @@ public class Transform {
     private float scale = 1f;
     private boolean useScale = false;
 
-    private double xRotation;
-    private double yRotation;
+
     private double zRotation;
 
-    private Matrix4f transformMatrix = new Matrix4f();
+    private Matrix3x2f transformMatrix = new Matrix3x2f();
 
     private RenderableElement element;
 
@@ -34,21 +34,24 @@ public class Transform {
     //========================== TRANSFORM ====================================
     //TODO let user manually chose rotation pivot
     public void updateTransformMatrix(){
-        //getPosition matrix
-        Matrix4f transformMatrix = new Matrix4f();
 
-        //apply rotation
-        Quaternionf rotation = new Quaternionf()
-                .rotateZ((float) Math.toRadians(getXRotation()))
-                .rotateY((float) Math.toRadians(getYRotation()))
-                .rotateX((float) Math.toRadians(getZRotation()));
-        transformMatrix.rotateAround(rotation, (float) element.getWidth() /2, (float) element.getHeight() /2,1);
+        float width = element.getWidth();
+        float height = element.getHeight();
 
+        float centerX = width / 2f;
+        float centerY = height / 2f;
+
+        float radians = (float) Math.toRadians(getZRotation());
+
+        Matrix3x2f transform = new Matrix3x2f()
+                .translate(centerX, centerY)
+                .rotate(radians)
+                .translate(-centerX, -centerY);
         //apply scale
         if(useScale) transformMatrix.scale(scale);
 
 
-        this.transformMatrix = transformMatrix;
+        this.transformMatrix = transform;
         initiateEvent();
     }
 
@@ -68,24 +71,15 @@ public class Transform {
         updateTransformMatrix();
     }
 
-    public double getXRotation(){return xRotation;}
-    public double getYRotation(){return yRotation;}
     public double getZRotation(){return zRotation;}
 
-    public void setXRotation(double rotation){
-        this.xRotation = rotation;
-        updateTransformMatrix();
-    }
-    public void setYRotation(double rotation){
-        this.yRotation = rotation;
-        updateTransformMatrix();
-    }
+
     public void setZRotation(double rotation){
         this.zRotation = rotation;
         updateTransformMatrix();
     }
 
-    public Matrix4f getTransformMatrix(){return transformMatrix;}
+    public Matrix3x2f getTransformMatrix(){return transformMatrix;}
     public double getTotalScaleFactor(){
         RenderableElement currentElement = element;
         float scale = 1;

@@ -8,7 +8,8 @@ import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
 import net.lucent.easygui.gui.layout.transform.Transform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.ColorRGBA;
@@ -111,35 +112,35 @@ public class EasyLabel extends RenderableElement {
         return this.font;
     }
 
-    public void renderCharSequence(GuiGraphics guiGraphics, FormattedCharSequence charSequence){
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(getTextX(charSequence),0,0);
-        guiGraphics.pose().scale(textScale,textScale,1);
-        guiGraphics.drawString(font,charSequence,0,0,color,false);
-        guiGraphics.pose().popPose();
+    public void renderCharSequence(GuiGraphicsExtractor guiGraphics, FormattedCharSequence charSequence){
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(getTextX(charSequence),0);
+        guiGraphics.pose().scale(textScale,textScale);
+        guiGraphics.text(font,charSequence,0,0,color,false);
+        guiGraphics.pose().popMatrix();
 
     }
 
     @Override
-    public void renderTick(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void renderTick(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.renderTick(guiGraphics, mouseX, mouseY, partialTick);
         if(getFont() == null) setFont(Minecraft.getInstance().font);
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.pose().pushPose();
+        guiGraphics.pose().pushMatrix();
         //move to first line render position
-        guiGraphics.pose().translate(0,getTextStartHeight(getLines().size()),0);
+        guiGraphics.pose().translate(0,getTextStartHeight(getLines().size()));
 
         for (FormattedCharSequence charSequence : getLines()){
             renderCharSequence(guiGraphics,charSequence);
-            guiGraphics.pose().translate(0,getLineHeight(),0);
+            guiGraphics.pose().translate(0,getLineHeight());
         }
 
 
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
 
 
     }

@@ -3,7 +3,8 @@ package net.lucent.easygui.gui.overaly;
 import net.lucent.easygui.EasyGui;
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -16,20 +17,20 @@ import java.util.Map;
 public class EasyOverlayHandler {
     public record EasyOverlay(EasyOverlayType type, EasyOverlayPosition position, UIFrame frame){};
 
-    private static final HashMap<ResourceLocation,EasyOverlay> customOverlays = new HashMap<>();
+    private static final HashMap<Identifier,EasyOverlay> customOverlays = new HashMap<>();
 
-    private static final HashMap<ResourceLocation,EasyOverlayLayer> vanillaOverrides = new HashMap<>();
+    private static final HashMap<Identifier,EasyOverlayLayer> vanillaOverrides = new HashMap<>();
 
-    public static void registerOverlay(ResourceLocation key,EasyOverlayPosition position,UIFrame frame){
+    public static void registerOverlay(Identifier key,EasyOverlayPosition position,UIFrame frame){
         customOverlays.put(key,new EasyOverlay(EasyOverlayType.GAME,position,frame));
     }
-    public static void overrideVanillaOverlay(ResourceLocation vanillaKey,UIFrame frame){
+    public static void overrideVanillaOverlay(Identifier vanillaKey,UIFrame frame){
         vanillaOverrides.put(vanillaKey,new EasyOverlayLayer(frame,EasyOverlayType.GAME));
     }
 
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiLayersEvent event) {
-        for(Map.Entry<ResourceLocation, EasyOverlay> overlay : customOverlays.entrySet()){
+        for(Map.Entry<Identifier, EasyOverlay> overlay : customOverlays.entrySet()){
             overlay.getValue().position.register(event,overlay.getKey(),overlay.getValue());
         }
 
@@ -43,7 +44,7 @@ public class EasyOverlayHandler {
         }
     }
 
-    public static UIFrame getFrame(ResourceLocation layer){
+    public static UIFrame getFrame(Identifier layer){
         if(vanillaOverrides.containsKey(layer)) return vanillaOverrides.get(layer).getUIFrame();
         if(customOverlays.containsKey(layer)) return customOverlays.get(layer).frame;
         return null;

@@ -4,7 +4,7 @@ import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.UIFrame;
 import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
 
 public class HealthBar extends RenderableElement {
@@ -28,7 +28,7 @@ public class HealthBar extends RenderableElement {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         //ensures it is only visible in survival when hideGUI is not enabled
         if(Minecraft.getInstance().options.hideGui ||
                 (Minecraft.getInstance().gameMode != null &&

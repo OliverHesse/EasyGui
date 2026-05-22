@@ -1,10 +1,13 @@
 package net.lucent.easygui.gui.textures;
 
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+
 
 public record TextureDataSubsection(
-        ResourceLocation texture,
+        Identifier texture,
         int textureWidth,
         int textureHeight,
         int u,
@@ -12,6 +15,11 @@ public record TextureDataSubsection(
         int width,
         int height
 ) implements ITextureData{
+
+    @Override
+    public Identifier getResource() {
+        return texture;
+    }
 
     @Override
     public int getTextureWidth() {
@@ -34,24 +42,41 @@ public record TextureDataSubsection(
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
-        guiGraphics.blit(texture,0,0,u,v,getWidth(),getHeight(),getTextureWidth(),getTextureHeight());
+    public void render(GuiGraphicsExtractor guiGraphics) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,u,v,getWidth(),getHeight(),getTextureWidth(),getTextureHeight());
 
     }
 
     @Override
-    public void renderAt(GuiGraphics guiGraphics, int x, int y) {
-        guiGraphics.blit(texture,x,y,u,v,getWidth(),getHeight(),getTextureWidth(),getTextureHeight());
+    public void renderAt(GuiGraphicsExtractor guiGraphics, int x, int y) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED,texture,x,y,u,v,getWidth(),getHeight(),getTextureWidth(),getTextureHeight());
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int widthOverride, int heightOverride){
-        guiGraphics.blit(texture,0,0,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
+    public void render(GuiGraphicsExtractor guiGraphics, int widthOverride, int heightOverride){
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
 
     }
 
     @Override
-    public void renderAt(GuiGraphics guiGraphics, int x, int y, int widthOverride, int heightOverride) {
-        guiGraphics.blit(texture,x,y,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
+    public void renderAt(GuiGraphicsExtractor guiGraphics, int x, int y, int widthOverride, int heightOverride) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED,texture,x,y,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
+    }
+
+    @Override
+    public void renderWithOffset(GuiGraphicsExtractor extractor, int u, int v) {
+        extractor.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,u,v,getWidth(),getHeight(),getTextureWidth(),getTextureHeight());
+
+    }
+
+    @Override
+    public void renderWithOffset(GuiGraphicsExtractor extractor, int u, int v, int widthOverride, int heightOverride) {
+        extractor.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
+    }
+
+    @Override
+    public void renderWithOffestAt(GuiGraphicsExtractor extractor, int x, int y, int u, int v, int widthOverride, int heightOverride) {
+        extractor.blit(RenderPipelines.GUI_TEXTURED,texture,x,y,u,v,widthOverride,heightOverride,getTextureWidth(),getTextureHeight());
+
     }
 }

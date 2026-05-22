@@ -8,6 +8,7 @@ import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.world.phys.Vec2;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -36,7 +37,7 @@ public class EasyDraggableElement extends RenderableElement {
 
         if(isPressed()){
 
-            Vec2 point = globalToLocalPoint((float) (easyMouseEvent.getMouseX()),(float)(easyMouseEvent.getMouseY()));
+            Vector2f point = globalToLocalPoint((float) (easyMouseEvent.getMouseX()),(float)(easyMouseEvent.getMouseY()));
 
             getPositioning().setX((int) ((point.x-clickedMouseX)+getPositioning().getX()));
             getPositioning().setY((int) ((point.y-clickedMouseY)+getPositioning().getY()));
@@ -56,9 +57,9 @@ public class EasyDraggableElement extends RenderableElement {
     public void onMouseDown(EasyEvent event){
         if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
         if(easyMouseEvent.getTarget() != this) return; //make sure this element was pressed
-        if(easyMouseEvent.button != InputConstants.MOUSE_BUTTON_LEFT) return; // check the correct button was used
+        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return; // check the correct button was used
         setPressed(true); //start pressing
-        Vec2 point = globalToLocalPoint((float) easyMouseEvent.getMouseX(), (float) easyMouseEvent.getMouseY());
+        Vector2f point = globalToLocalPoint((float) easyMouseEvent.getMouseX(), (float) easyMouseEvent.getMouseY());
         clickedMouseX = (int) point.x;
         clickedMouseY = (int) point.y;
         if(isHovered()) setZIndex(100);
@@ -66,7 +67,7 @@ public class EasyDraggableElement extends RenderableElement {
     public void onMouseUp(EasyEvent event){
         if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
         if(easyMouseEvent.getTarget() != this) return;//make sure mouse was released over this element
-        if(easyMouseEvent.button != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
+        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
         if(isPressed()) setZIndex(10);
         setPressed(false); //reset
 

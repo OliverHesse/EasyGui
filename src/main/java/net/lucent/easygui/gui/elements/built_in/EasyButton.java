@@ -27,13 +27,13 @@ public class EasyButton extends RenderableElement {
     public void onMouseDown(EasyEvent event){
         if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
         if(easyMouseEvent.getTarget() != this) return; //make sure this element was pressed
-        if(easyMouseEvent.button != InputConstants.MOUSE_BUTTON_LEFT) return; // check the correct button was used
+        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return; // check the correct button was used
         setPressed(true); //start pressing
     }
     public void onMouseUp(EasyEvent event){
         if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
         if(easyMouseEvent.getTarget() != this) return;//make sure mouse was released over this element
-        if(easyMouseEvent.button != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
+        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
         if(isPressed()){//make sure mouse was pressed down over this element first
             //RUN CLICK LOGIC HERE
             onClick();

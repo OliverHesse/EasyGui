@@ -9,3 +9,6 @@
 - this is stored on the server on the player, it links and ID(screen,menu or overlay) to a syncedDataInstance.
 - this way the server can do things like setData(id,val) and that is auto synced to the client which is auto read by the menu
 - this could be useful in a lot of scenarios where the player only needs the data for display purposes
+
+- todo create my own guiGraphics extrator wrapper, that lets me attach a render order
+- todo so elements push changes to that instead

@@ -1,25 +1,26 @@
 package net.lucent.easygui.gui.overaly;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 
 public class EasyOverlayPosition {
 
-    private final ResourceLocation location;
+    private final Identifier location;
     private final Position position;
 
-    private EasyOverlayPosition(ResourceLocation location, Position position) {
+    private EasyOverlayPosition(Identifier location, Position position) {
         this.location = location;
         this.position = position;
     }
-    public void register(RegisterGuiLayersEvent event,ResourceLocation key,EasyOverlayHandler.EasyOverlay overlay){
+    public void register(RegisterGuiLayersEvent event, Identifier key, EasyOverlayHandler.EasyOverlay overlay){
         position.register(event,location,key,overlay);
 
     }
-    public static EasyOverlayPosition ABOVE(ResourceLocation location){
+    public static EasyOverlayPosition ABOVE(Identifier location){
         return new EasyOverlayPosition(location,Position.ABOVE);
     }
-    public static EasyOverlayPosition BELOW(ResourceLocation location){
+    public static EasyOverlayPosition BELOW(Identifier location){
         return new EasyOverlayPosition(location,Position.BELOW);
     }
     public static EasyOverlayPosition ABOVE_ALL(){
@@ -31,29 +32,29 @@ public class EasyOverlayPosition {
     private enum Position{
         ABOVE_ALL {
             @Override
-            void register(RegisterGuiLayersEvent event, ResourceLocation location,ResourceLocation key, EasyOverlayHandler.EasyOverlay overlay) {
+            void register(RegisterGuiLayersEvent event, Identifier location,Identifier key, EasyOverlayHandler.EasyOverlay overlay) {
                 event.registerAboveAll(key,new EasyOverlayLayer(overlay.frame(),overlay.type()));
             }
         },
         BELOW_ALL {
             @Override
-            void register(RegisterGuiLayersEvent event, ResourceLocation location,ResourceLocation key, EasyOverlayHandler.EasyOverlay overlay) {
+            void register(RegisterGuiLayersEvent event, Identifier location,Identifier key, EasyOverlayHandler.EasyOverlay overlay) {
                 event.registerBelowAll(key,new EasyOverlayLayer(overlay.frame(),overlay.type()));
             }
         },
         BELOW {
             @Override
-            void register(RegisterGuiLayersEvent event, ResourceLocation location,ResourceLocation key, EasyOverlayHandler.EasyOverlay overlay) {
+            void register(RegisterGuiLayersEvent event, Identifier location,Identifier key, EasyOverlayHandler.EasyOverlay overlay) {
                 event.registerBelow(location,key,new EasyOverlayLayer(overlay.frame(),overlay.type()));
             }
         },
         ABOVE {
             @Override
-            void register(RegisterGuiLayersEvent event, ResourceLocation location,ResourceLocation key, EasyOverlayHandler.EasyOverlay overlay) {
+            void register(RegisterGuiLayersEvent event, Identifier location,Identifier key, EasyOverlayHandler.EasyOverlay overlay) {
                 event.registerAbove(location,key,new EasyOverlayLayer(overlay.frame(),overlay.type()));
             }
         };
 
-        abstract void register(RegisterGuiLayersEvent event,ResourceLocation location,ResourceLocation key,EasyOverlayHandler.EasyOverlay overlay);
+        abstract void register(RegisterGuiLayersEvent event,Identifier location,Identifier key,EasyOverlayHandler.EasyOverlay overlay);
     }
 }

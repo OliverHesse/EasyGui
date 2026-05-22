@@ -6,14 +6,17 @@ import net.lucent.easygui.screen.IEasyScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.TextureAtlasHolder;
+
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -23,7 +26,7 @@ import java.awt.event.MouseEvent;
 //TODO by default cannot detect screen resize
 //TODO add all events
 //TODO add mouse move events since i can tell mc to "release mouse"
-public class EasyOverlayLayer implements IEasyScreen, LayeredDraw.Layer {
+public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
 
     private  UIFrame frame;
     private final EasyOverlayType type;
@@ -46,7 +49,7 @@ public class EasyOverlayLayer implements IEasyScreen, LayeredDraw.Layer {
 
 
     @Override
-    public void render(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
+    public void render(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
         MouseHandler handler = Minecraft.getInstance().mouseHandler;
         int width =  Minecraft.getInstance().getWindow().getWidth();
         int height =  Minecraft.getInstance().getWindow().getHeight();
@@ -80,27 +83,12 @@ public class EasyOverlayLayer implements IEasyScreen, LayeredDraw.Layer {
     }
 
 
-    @SubscribeEvent
-    public void onScroll(InputEvent.MouseScrollingEvent event){
-        getUIFrame().mouseScrolled(event.getMouseX(),event.getMouseY(),event.getScrollDeltaX(),event.getScrollDeltaY());
-    }
 
-    @SubscribeEvent
-    public void onMouseClick(InputEvent.MouseButton.Pre event){
-        double mouseX = Minecraft.getInstance().mouseHandler.xpos();
-        double mouseY = Minecraft.getInstance().mouseHandler.ypos();
-        if(event.getAction() == InputConstants.PRESS || event.getAction() == InputConstants.REPEAT){
-            getUIFrame().mouseClicked(mouseX,mouseY,event.getButton());
-            return;
-        }
-        getUIFrame().mouseReleased(mouseX,mouseY,event.getButton());
-
-    }
     public void onInputEvent(InputEvent.Key keyEvent){
         if(keyEvent.getAction() == InputConstants.PRESS){
-            getUIFrame().keyPressed(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers());
+            getUIFrame().keyPressed(new KeyEvent(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers()));
         }else{
-            getUIFrame().keyReleased(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers());
+            getUIFrame().keyReleased(new KeyEvent(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers()));
         }
     }
 

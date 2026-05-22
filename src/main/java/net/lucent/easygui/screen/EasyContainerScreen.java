@@ -2,13 +2,17 @@ package net.lucent.easygui.screen;
 
 import net.lucent.easygui.gui.UIFrame;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public class EasyContainerScreen<T extends AbstractContainerMenu> extends AbstractContainerScreen<T> implements IEasyScreen {
 
@@ -24,36 +28,47 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if(getUIFrame().shouldRenderLabels() && getUIFrame().renderLabels(guiGraphics,mouseX,mouseY)){
-            super.renderLabels(guiGraphics, mouseX, mouseY);
+    protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
+        if(getUIFrame().shouldRenderLabels() && getUIFrame().renderLabels(graphics,xm,ym)){
+            super.extractLabels(graphics, xm, ym);
         }
-
-
-    }@Override
-    protected void renderTooltip(GuiGraphics guiGraphics, int x, int y) {
-
-        if(!getUIFrame().renderItemTooltip(guiGraphics,this,x,y)) super.renderTooltip(guiGraphics, x, y);
 
     }
 
 
     @Override
-    protected void renderSlot(GuiGraphics guiGraphics, Slot slot) {
-        if(getUIFrame().renderItemSlot(guiGraphics,slot)){
-            super.renderSlot(guiGraphics, slot);
+    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if(!getUIFrame().renderItemTooltip(graphics,this,mouseX,mouseY)) super.extractTooltip(graphics,mouseX,mouseY);
 
-        }
-        guiGraphics.pose().popPose();
     }
 
     @Override
-    protected void renderSlotHighlight(GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, float partialTick) {
-        if(getUIFrame().renderHoveredItemSlot(guiGraphics,slot,mouseX,mouseY,partialTick)){
-            super.renderSlotHighlight(guiGraphics, slot, mouseX, mouseY, partialTick);
+    protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
+        if(getUIFrame().renderItemSlot(graphics,slot)){
+            super.extractSlot(graphics, slot,mouseX,mouseY);
 
         }
-        guiGraphics.pose().popPose();
+        graphics.pose().popMatrix();
+    }
+
+    @Override
+    public void extractSlotHighlightFront(GuiGraphicsExtractor graphics) {
+        if(getUIFrame().renderHoveredItemSlot(graphics,this)){
+            super.extractSlotHighlightFront(graphics);
+
+        }
+        graphics.pose().popMatrix();
+        super.extractSlotHighlightFront(graphics);
+    }
+
+    @Override
+    public void extractSlotHighlightBack(GuiGraphicsExtractor graphics) {
+        if(getUIFrame().renderHoveredItemSlot(graphics,this)){
+            super.extractSlotHighlightBack(graphics);
+
+        }
+        graphics.pose().popMatrix();
+        super.extractSlotHighlightBack(graphics);
     }
 
     @Override
@@ -64,35 +79,22 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
-    public void renderFloatingItem(GuiGraphics guiGraphics, ItemStack stack, int x, int y, String text) {
-        if(getUIFrame().renderFloatingItem(guiGraphics,stack,x,y,text)){
-            super.renderFloatingItem(guiGraphics, stack, 0, 0, text);
+    public void extractFloatingItem(GuiGraphicsExtractor graphics, ItemStack carried, int x, int y, @Nullable String itemCount) {
+        if(getUIFrame().renderFloatingItem(graphics,carried,x,y,itemCount)){
+            super.extractFloatingItem(graphics, carried, 0, 0, itemCount);
         }
-        guiGraphics.pose().popPose();
-
+        graphics.pose().popMatrix();
     }
+
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float v, int i, int i1) {
-
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        getUIFrame().run(graphics,mouseX,mouseY,a);
+        super.extractRenderState(graphics,mouseX,mouseY,a);
+        getUIFrame().renderItemTooltip(graphics,this,mouseX,mouseY);
     }
 
-    @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
 
-    }
-
-    @Override
-    protected void renderMenuBackground(GuiGraphics partialTick) {
-        super.renderMenuBackground(partialTick);
-    }
-
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        getUIFrame().run(guiGraphics,mouseX,mouseY,partialTick);
-        super.render(guiGraphics,mouseX,mouseY,partialTick);
-        getUIFrame().renderItemTooltip(guiGraphics,this,mouseX,mouseY);
-    }
 
 
     @Override
@@ -101,13 +103,16 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    public void resize(int width, int height) {
+        super.resize(width, height);
         getUIFrame().onWindowResize(minecraft);
     }
+
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean result = getUIFrame().mouseClicked(mouseX,mouseY,button);
-        boolean result2 =  super.mouseClicked(mouseX,mouseY,button);
+    public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
+        boolean result = getUIFrame().mouseClicked(event,doubleClick);
+        boolean result2 =  super.mouseClicked(event,doubleClick);
+
         if(menu.getCarried() == ItemStack.EMPTY && getUIFrame().getCarriedItemSlot() != null ) getUIFrame().setCarriedItemSlot(null);
         else if(menu.getCarried() != ItemStack.EMPTY && hoveredSlot != null && getUIFrame().hasRenderableLinkedToSlot(hoveredSlot.index)){
             getUIFrame().setCarriedItemSlot(hoveredSlot.index);
@@ -116,21 +121,23 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean result = getUIFrame().mouseReleased(mouseX,mouseY,button);
-        return  super.mouseReleased(mouseX,mouseY,button) || result;
+    public boolean mouseReleased(MouseButtonEvent event) {
+        boolean result = getUIFrame().mouseReleased(event);
+        return  super.mouseReleased(event) || result;
     }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        boolean result = getUIFrame().mouseDragged(event,dx,dy);
+        return super.mouseDragged(event, dx, dy) || result;
+    }
+
+
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
         getUIFrame().mouseMoved(mouseX,mouseY);
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        boolean result = getUIFrame().mouseDragged(mouseX,mouseY,button,dragX,dragY);
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY) || result;
     }
 
     @Override
@@ -140,16 +147,18 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean result = getUIFrame().keyPressed(keyCode,scanCode,modifiers);
-        return super.keyPressed(keyCode, scanCode, modifiers) || result;
+    public boolean keyPressed(KeyEvent event) {
+        boolean result = getUIFrame().keyPressed(event);
+        return super.keyPressed(event) || result;
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        boolean result = getUIFrame().keyReleased(keyCode,scanCode,modifiers);
-        return super.keyReleased(keyCode, scanCode, modifiers) || result;
+    public boolean keyReleased(KeyEvent event) {
+        boolean result = getUIFrame().keyReleased(event);
+        return super.keyReleased(event) || result;
     }
+
+
     @Override
     public void setUIFrame(UIFrame frame) {
         this.frame = frame;

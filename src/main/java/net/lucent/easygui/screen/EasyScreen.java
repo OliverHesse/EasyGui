@@ -3,10 +3,14 @@ package net.lucent.easygui.screen;
 import net.lucent.easygui.gui.UIFrame;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.NonNull;
 
 public class EasyScreen extends Screen implements IEasyScreen{
     private UIFrame frame;
@@ -22,18 +26,12 @@ public class EasyScreen extends Screen implements IEasyScreen{
         frame = new UIFrame();
     }
 
-    @Override
-    protected void renderMenuBackground(GuiGraphics partialTick) {
-        super.renderMenuBackground(partialTick);
-    }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    }
-    @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        frame.run(guiGraphics,mouseX,mouseY,partialTick);
-        super.render(guiGraphics,mouseX,mouseY,partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        getUIFrame().run(graphics,mouseX,mouseY,a);
+        super.extractRenderState(graphics,mouseX,mouseY,a);
+
     }
 
 
@@ -43,32 +41,38 @@ public class EasyScreen extends Screen implements IEasyScreen{
     }
 
     @Override
-    public void resize(Minecraft minecraft, int width, int height) {
+    public void resize(int width, int height) {
+        super.resize(width, height);
         getUIFrame().onWindowResize(minecraft);
-    }
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean result = getUIFrame().mouseClicked(mouseX,mouseY,button);
-        return  super.mouseClicked(mouseX,mouseY,button) || result;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        boolean result = getUIFrame().mouseReleased(mouseX,mouseY,button);
-        return  super.mouseReleased(mouseX,mouseY,button) || result;
+    public boolean mouseClicked(@NonNull MouseButtonEvent event, boolean doubleClick) {
+        boolean result = getUIFrame().mouseClicked(event,doubleClick);
+        boolean result2 =  super.mouseClicked(event,doubleClick);
+
+
+        return result2 || result;
     }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        boolean result = getUIFrame().mouseReleased(event);
+        return  super.mouseReleased(event) || result;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        boolean result = getUIFrame().mouseDragged(event,dx,dy);
+        return super.mouseDragged(event, dx, dy) || result;
+    }
+
+
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
         getUIFrame().mouseMoved(mouseX,mouseY);
-    }
-
-    
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        boolean result = getUIFrame().mouseDragged(mouseX,mouseY,button,dragX,dragY);
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY) || result;
     }
 
     @Override
@@ -78,16 +82,17 @@ public class EasyScreen extends Screen implements IEasyScreen{
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean result = getUIFrame().keyPressed(keyCode,scanCode,modifiers);
-        return super.keyPressed(keyCode, scanCode, modifiers) || result;
+    public boolean keyPressed(KeyEvent event) {
+        boolean result = getUIFrame().keyPressed(event);
+        return super.keyPressed(event) || result;
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        boolean result = getUIFrame().keyReleased(keyCode,scanCode,modifiers);
-        return super.keyReleased(keyCode, scanCode, modifiers) || result;
+    public boolean keyReleased(KeyEvent event) {
+        boolean result = getUIFrame().keyReleased(event);
+        return super.keyReleased(event) || result;
     }
+
 
     @Override
     public boolean isPauseScreen() {

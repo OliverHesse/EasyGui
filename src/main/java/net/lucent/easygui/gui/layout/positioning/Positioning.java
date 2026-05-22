@@ -7,6 +7,7 @@ import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.layout.positioning.context.IPositioningContext;
 import net.lucent.easygui.gui.layout.positioning.rules.IPositioningRule;
 import net.minecraft.world.phys.Vec2;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -31,7 +32,7 @@ public class Positioning {
     private int rawX;
     private int rawY;
 
-    private Matrix4f positionMatrix = new Matrix4f();
+    private Matrix3x2f positionMatrix = new Matrix3x2f();
     private RenderableElement element;
 
     public Positioning(IPositioningContext context, IPositioningRule xPositioning,IPositioningRule yPositioning,RenderableElement element){
@@ -107,10 +108,8 @@ public class Positioning {
         updateRawCoordinates();
 
         //get the context matrix
-        Matrix4f contextMatrix = context.getPositioningContextMatrix(element);
-
-        positionMatrix = contextMatrix.translate(rawX,rawY,0);
-
+        Matrix3x2f contextMatrix = context.getPositioningContextMatrix(element);
+        contextMatrix.translate(rawX,rawY,positionMatrix);
         initiateEvent();
     }
 
@@ -155,9 +154,9 @@ public class Positioning {
     public int getY(){return this.y;}
     public int getRawX(){return this.rawX;}
     public int getRawY(){return this.rawY;}
-    public Matrix4f getPositionMatrix(){return this.positionMatrix;}
-    public Matrix4f getCompletePositionMatrix(){
-        Matrix4f completeMatrix = new Matrix4f(element.getUiFrame().getBaseTransform());
+    public Matrix3x2f getPositionMatrix(){return this.positionMatrix;}
+    public Matrix3x2f getCompletePositionMatrix(){
+        Matrix3x2f completeMatrix = new Matrix3x2f(element.getUiFrame().getBaseTransform());
         if(element.getParent() == null) {
             return completeMatrix.mul(getPositionMatrix());
         };
