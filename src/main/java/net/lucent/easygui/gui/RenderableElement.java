@@ -2,10 +2,7 @@ package net.lucent.easygui.gui;
 
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.EventPhase;
-import net.lucent.easygui.gui.layout.positioning.Positioning;
-import net.lucent.easygui.gui.layout.positioning.context.PositioningContexts;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
-import net.lucent.easygui.gui.layout.transform.Transform;
+import net.lucent.easygui.gui.layout.v2.Transform;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,7 +21,6 @@ public class RenderableElement {
 
 
 
-    private Positioning positioning;
     private Transform transform;
     private RenderableElement parent;
     private UIFrame uiFrame;
@@ -52,7 +48,6 @@ public class RenderableElement {
 
     public RenderableElement(UIFrame frame){
         this.uiFrame = frame;
-        positioning =  new Positioning(PositioningContexts.ABSOLUTE, PositioningRules.START,this);
         transform  = new Transform(this);
         addEventListener(EasyEvents.FRAME_DIMENSIONS_CHANGE_EVENT,(easyEvent)->{
 

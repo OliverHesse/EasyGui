@@ -108,7 +108,7 @@ public class Positioning {
         updateRawCoordinates();
 
         //get the context matrix
-        Matrix3x2f contextMatrix = context.getPositioningContextMatrix(element);
+        Matrix3x2f contextMatrix  = context.getPositioningContextMatrix(element);
         contextMatrix.translate(rawX,rawY,positionMatrix);
         initiateEvent();
     }
