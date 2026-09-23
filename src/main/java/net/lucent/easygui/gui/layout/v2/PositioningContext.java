@@ -11,10 +11,10 @@ public interface PositioningContext {
      */
     Matrix3x2f getContext(RenderableElement element);
     PositioningContext ABSOLUTE = element -> element.getParent() == null ?
-                new Matrix3x2f():
-                new Matrix3x2f();//TODO change to use parent globalPositionMatrix
+                new Matrix3x2f(element.getUiFrame().getBaseTransform()):
+                new Matrix3x2f(element.getParent().getTransform().getGlobalTransformMatrix());
 
-    PositioningContext FIXED = element->new Matrix3x2f();
+    PositioningContext FIXED = element->new Matrix3x2f(element.getUiFrame().getBaseTransform());
 
 
 }

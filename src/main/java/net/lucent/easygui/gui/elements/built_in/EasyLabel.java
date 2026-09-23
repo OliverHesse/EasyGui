@@ -1,17 +1,12 @@
 package net.lucent.easygui.gui.elements.built_in;
 
 import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.layout.positioning.Positioning;
-import net.lucent.easygui.gui.layout.positioning.rules.IPositioningRule;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
-import net.lucent.easygui.gui.layout.transform.Transform;
+import net.lucent.easygui.gui.frame.UIFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.ColorRGBA;
 import net.minecraft.util.FormattedCharSequence;
 

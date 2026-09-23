@@ -1,5 +1,6 @@
-package net.lucent.easygui.gui;
+package net.lucent.easygui.gui.frame;
 
+import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.elements.EasyTooltip;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.EasyEvents;
@@ -17,8 +18,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,8 +25,11 @@ import java.util.List;
 
 public class UIFrame {
     private boolean pauseGame;
+
     private RenderableElement root;
     private EasyTooltip tooltip;
+
+    private final RenderOrderManager renderOrderManager = new RenderOrderManager();
 
     private Matrix3x2f baseTransform;
     private boolean useMinecraftScale = true;
@@ -119,8 +121,8 @@ public class UIFrame {
     public void setTooltip(EasyTooltip tooltip){this.tooltip = tooltip;}
     public void createTooltipAtPosWithScale(int x,int y,float scale){
         tooltip.getTransform().setScale(scale);
-        tooltip.getPositioning().setX(x);
-        tooltip.getPositioning().setY(y);
+        tooltip.getTransform().setX(x);
+        tooltip.getTransform().setY(y);
     }
     public void setShouldRenderLabels(boolean state){shouldRenderLabels = state;}
     //======================= GETTERS =======================
@@ -155,23 +157,37 @@ public class UIFrame {
     public String getCarriedItemSlot(){
         return carriedItemSlot;
     }
+
     //========================= RUNTIME ==========================
+    private final List<RenderableElement> toRun = new ArrayList<>();
     public void run(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick){
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().mul(getBaseTransform());
 
-        highestPriorityHoveredElement =  root.getHighestPriorityChildWithBoundedPoint(guiGraphics,mouseX,mouseY);
+        highestPriorityHoveredElement = renderOrderManager.getElementBoundedBy(mouseX,mouseY);
 
 
-        if(root != null) root.run(guiGraphics,mouseX,mouseY,partialTick);
+        if(root != null) {
+            toRun.clear();
+            toRun.add(root);
+            while(!toRun.isEmpty()){
+                RenderableElement currentElement = toRun.removeFirst();
+                toRun.addAll(currentElement.getRenderableChildren());
+                currentElement.tick(mouseX,mouseY,partialTick);
+            }
+        }
+        renderOrderManager.render(guiGraphics,mouseX,mouseY,partialTick);
+
+
         guiGraphics.pose().popMatrix();
         //TODO run tooltip
         if(tooltip == null) return;
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().translate(0,0);
-        tooltip.getPositioning().setX(mouseX);
-        tooltip.getPositioning().setY(mouseY);
-        tooltip.run(guiGraphics,mouseX,mouseY,partialTick);
+        tooltip.getTransform().setX(mouseX);
+        tooltip.getTransform().setY(mouseY);
+        if(tooltip.isActive()) tooltip.tick(mouseX,mouseY,partialTick);
+        if(tooltip.isActive() && tooltip.isVisible())tooltip.render(guiGraphics,mouseX,mouseY,partialTick);
         guiGraphics.pose().popMatrix();
         tooltip = null;
     }
@@ -194,8 +210,7 @@ public class UIFrame {
             guiGraphics.pose().pushMatrix();
             if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
                 RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
-                guiGraphics.pose().translate(x,y);
-                guiGraphics.pose().mul(element.getTransformMatrix());
+                guiGraphics.pose().mul(element.getTransform().getTransformMatrix());
 
                 if(!element.isVisible() || !element.isActive()){
                     guiGraphics.pose().popMatrix();
@@ -214,10 +229,10 @@ public class UIFrame {
     }
     public boolean renderItemSlot(GuiGraphicsExtractor guiGraphics,Slot slot){
         if(hasRenderableLinkedToSlot(slot.index)){
-            guiGraphics.pose().popMatrix();
+            guiGraphics.pose().pushMatrix();
             RenderableElement element = getSlotLinkedRenderable(slot.index);
-            guiGraphics.pose().mul(element.getCompletePositioningMatrix());
-            guiGraphics.pose().mul(element.getTransformMatrix());
+            guiGraphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
+
             return element.isVisible() && element.isActive();
         }
         return false;
@@ -228,8 +243,7 @@ public class UIFrame {
             if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
                 guiGraphics.pose().pushMatrix();
                 RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
-                guiGraphics.pose().mul(element.getCompletePositioningMatrix());
-                guiGraphics.pose().mul(element.getTransformMatrix());
+                guiGraphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
 
                 return element.isVisible() && element.isActive();
             }
@@ -240,15 +254,15 @@ public class UIFrame {
         if(carriedItemSlot != null) {
             guiGraphics.pose().pushMatrix();
             RenderableElement renderable = getElementById(carriedItemSlot);
-            guiGraphics.pose().translate(x,y);
-            guiGraphics.pose().mul(renderable.getTransformMatrix());
+            guiGraphics.pose().mul(renderable.getTransform().getTransformMatrix());
+
             return true;
         }
         return false;
     }
     public Boolean isHoveringSlot(Slot slot, double mouseX, double mouseY) {
         if(hasRenderableLinkedToSlot(slot.index)){
-            return getSlotLinkedRenderable(slot.index).isPointBounded(mouseX,mouseY);
+            return getSlotLinkedRenderable(slot.index).isPointBounded((int) mouseX, (int) mouseY);
         }
         return null;
     }

@@ -12,3 +12,14 @@
 
 - todo create my own guiGraphics extrator wrapper, that lets me attach a render order
 - todo so elements push changes to that instead
+
+
+
+
+-TODO change the render method to take in mouse coord as int
+
+
+-TODO, transform should also include a cull region flag
+-TODO there will also be a list of cached cull regions for all parent cull regions
+-TODO redo how the tooltip is handled
+(instead of every tick adding a new one, just have it set as something, then something needs to remove it?)

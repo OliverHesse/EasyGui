@@ -2,15 +2,11 @@ package net.lucent.easygui.gui.elements.built_in;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.UIFrame;
+import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
-import net.minecraft.world.phys.Vec2;
-import org.joml.Matrix4f;
 import org.joml.Vector2f;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
 
 public class EasyDraggableElement extends RenderableElement {
     private boolean pressed = false;

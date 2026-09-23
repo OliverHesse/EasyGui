@@ -1,7 +1,7 @@
 package net.lucent.easygui.gui.overaly;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.lucent.easygui.gui.UIFrame;
+import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.screen.IEasyScreen;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -10,17 +10,13 @@ import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
-import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
-
-import java.awt.event.MouseEvent;
 
 
 //TODO by default cannot detect screen resize

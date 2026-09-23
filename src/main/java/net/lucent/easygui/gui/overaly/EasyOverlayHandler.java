@@ -1,8 +1,7 @@
 package net.lucent.easygui.gui.overaly;
 
 import net.lucent.easygui.EasyGui;
-import net.lucent.easygui.gui.UIFrame;
-import net.minecraft.client.Minecraft;
+import net.lucent.easygui.gui.frame.UIFrame;
 import net.minecraft.resources.Identifier;
 
 import net.neoforged.bus.api.SubscribeEvent;
