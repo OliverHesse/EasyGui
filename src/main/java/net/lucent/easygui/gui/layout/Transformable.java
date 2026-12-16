@@ -1,4 +1,4 @@
-package net.lucent.easygui.gui.layout.v2;
+package net.lucent.easygui.gui.layout;
 
 import net.lucent.easygui.gui.frame.UIFrame;
 import org.joml.Vector2f;

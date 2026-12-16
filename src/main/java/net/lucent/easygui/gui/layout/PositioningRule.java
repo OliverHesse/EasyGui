@@ -1,4 +1,4 @@
-package net.lucent.easygui.gui.layout.v2;
+package net.lucent.easygui.gui.layout;
 
 
 public interface PositioningRule {

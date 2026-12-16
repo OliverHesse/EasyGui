@@ -1,4 +1,4 @@
-package net.lucent.easygui.gui.layout.v2;
+package net.lucent.easygui.gui.layout;
 
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;

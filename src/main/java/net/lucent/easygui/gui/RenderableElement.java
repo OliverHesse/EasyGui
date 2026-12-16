@@ -5,9 +5,9 @@ import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.EventPhase;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.frame.UIFrame;
-import net.lucent.easygui.gui.layout.v2.CullRegion;
-import net.lucent.easygui.gui.layout.v2.TransformChange;
-import net.lucent.easygui.gui.layout.v2.Transformable;
+import net.lucent.easygui.gui.layout.CullRegion;
+import net.lucent.easygui.gui.layout.TransformChange;
+import net.lucent.easygui.gui.layout.Transformable;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;

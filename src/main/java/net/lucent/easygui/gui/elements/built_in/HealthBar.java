@@ -2,7 +2,7 @@ package net.lucent.easygui.gui.elements.built_in;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.frame.UIFrame;
-import net.lucent.easygui.gui.layout.v2.PositioningRule;
+import net.lucent.easygui.gui.layout.PositioningRule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;

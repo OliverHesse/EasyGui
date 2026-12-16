@@ -1,7 +1,7 @@
 package net.lucent.easygui.gui.frame;
 
 import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.layout.v2.CullRegion;
+import net.lucent.easygui.gui.layout.CullRegion;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
