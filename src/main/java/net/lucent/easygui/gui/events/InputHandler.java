@@ -5,7 +5,7 @@ import net.lucent.easygui.EasyGui;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.lucent.easygui.gui.frame.UIFrame;
-import net.lucent.easygui.gui.overaly.EasyOverlayHandler;
+import net.lucent.easygui.gui.overlay.EasyOverlayHandler;
 import net.lucent.easygui.screen.IEasyScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.InputQuirks;

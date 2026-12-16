@@ -1,10 +1,12 @@
-package net.lucent.easygui.gui.overaly;
+package net.lucent.easygui.gui.overlay;
 
 import net.lucent.easygui.EasyGui;
 import net.lucent.easygui.gui.frame.UIFrame;
 import net.minecraft.resources.Identifier;
 
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModLoader;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
@@ -14,7 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = EasyGui.MOD_ID)
+@EventBusSubscriber(modid = EasyGui.MOD_ID,value = Dist.CLIENT)
 public class EasyOverlayHandler {
     public record EasyOverlay(EasyOverlayType type, EasyOverlayPosition position, UIFrame frame){};
 
@@ -31,6 +33,9 @@ public class EasyOverlayHandler {
 
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiLayersEvent event) {
+        //first, so overlays registered by other mods are included below
+        ModLoader.postEvent(new RegisterEasyOverlaysEvent());
+
         for(Map.Entry<Identifier, EasyOverlay> overlay : customOverlays.entrySet()){
             overlay.getValue().position.register(event,overlay.getKey(),overlay.getValue());
         }

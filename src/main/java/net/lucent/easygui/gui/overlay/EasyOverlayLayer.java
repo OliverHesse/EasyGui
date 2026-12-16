@@ -1,4 +1,4 @@
-package net.lucent.easygui.gui.overaly;
+package net.lucent.easygui.gui.overlay;
 
 import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.screen.IEasyScreen;

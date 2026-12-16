@@ -1,4 +1,4 @@
-package net.lucent.easygui.gui.overaly;
+package net.lucent.easygui.gui.overlay;
 
 public enum EasyOverlayType {
     GAME,
