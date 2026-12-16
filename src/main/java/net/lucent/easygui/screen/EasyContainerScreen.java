@@ -1,6 +1,8 @@
 package net.lucent.easygui.screen;
 
+import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.frame.UIFrame;
+import net.lucent.easygui.gui.layout.v2.CullRegion;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -44,27 +46,41 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
 
     @Override
     protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
-        if(getUIFrame().renderItemSlot(graphics,slot)){
-            super.extractSlot(graphics, slot,mouseX,mouseY);
-            graphics.pose().popMatrix();
-        }
+        runCulled(graphics,slot,()->{
+            if(getUIFrame().renderItemSlot(graphics,slot)){
+                super.extractSlot(graphics, slot,mouseX,mouseY);
+                graphics.pose().popMatrix();
+            }
+        });
+    }
 
+    //limits the drawing to the cull region of the element linked to this slot
+    private void runCulled(GuiGraphicsExtractor graphics, @Nullable Slot slot, Runnable draw) {
+        RenderableElement element = slot == null ? null : getUIFrame().getSlotLinkedRenderable(slot.index);
+        CullRegion region = element == null ? null : element.getTransform().getCullRegion();
+        if(region != null) region.enable(graphics);
+        draw.run();
+        if(region != null) region.disable(graphics);
     }
 
     @Override
     public void extractSlotHighlightFront(GuiGraphicsExtractor graphics) {
-        if(getUIFrame().renderHoveredItemSlot(graphics,this)){
-            super.extractSlotHighlightFront(graphics);
-            graphics.pose().popMatrix();
-        }else super.extractSlotHighlightFront(graphics);
+        runCulled(graphics,hoveredSlot,()->{
+            if(getUIFrame().renderHoveredItemSlot(graphics,this)){
+                super.extractSlotHighlightFront(graphics);
+                graphics.pose().popMatrix();
+            }else super.extractSlotHighlightFront(graphics);
+        });
     }
 
     @Override
     public void extractSlotHighlightBack(GuiGraphicsExtractor graphics) {
-        if(getUIFrame().renderHoveredItemSlot(graphics,this)){
-            super.extractSlotHighlightBack(graphics);
-            graphics.pose().popMatrix();
-        }else super.extractSlotHighlightBack(graphics);
+        runCulled(graphics,hoveredSlot,()->{
+            if(getUIFrame().renderHoveredItemSlot(graphics,this)){
+                super.extractSlotHighlightBack(graphics);
+                graphics.pose().popMatrix();
+            }else super.extractSlotHighlightBack(graphics);
+        });
     }
 
     @Override

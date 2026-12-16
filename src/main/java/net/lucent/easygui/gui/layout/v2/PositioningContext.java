@@ -21,6 +21,13 @@ public interface PositioningContext {
     int getContextWidth(Transformable element);
     int getContextHeight(Transformable element);
 
+    /**
+     * @return the region the element is limited to, or null if there is no limit
+     */
+    default CullRegion getCullContext(Transformable element){
+        return element.getParent() == null ? null : element.getParent().getTransform().getChildCullRegion();
+    }
+
     /** positioned and layered relative to the parent (or the frame if there is no parent) */
     PositioningContext ABSOLUTE = new PositioningContext() {
         @Override
@@ -46,7 +53,7 @@ public interface PositioningContext {
         }
     };
 
-    /** positioned and layered relative to the frame */
+    /** positioned and layered relative to the frame, and not culled by any parent */
     PositioningContext FIXED = new PositioningContext() {
         @Override
         public Matrix3x2f getContext(Transformable element) {
@@ -66,6 +73,11 @@ public interface PositioningContext {
         @Override
         public int getContextHeight(Transformable element) {
             return element.getUiFrame().getHeight();
+        }
+
+        @Override
+        public CullRegion getCullContext(Transformable element) {
+            return null;
         }
     };
 }

@@ -8,6 +8,7 @@ import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.gui.overaly.EasyOverlayHandler;
 import net.lucent.easygui.screen.IEasyScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.InputQuirks;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.neoforged.api.distmarker.Dist;
@@ -25,6 +26,7 @@ import java.util.function.Supplier;
 
 /**
  * Sends key events and global mouse button and scroll events to overlays, and ticks the held keys of overlays and of the open screen.
+ * Also releases keys and mouse buttons if the real release can't get to a frame, e.g. because its screen was closed.
  * Screens get their other events from minecraft.
  * Overlays only observe the mouse: nothing is canceled and the events have no position, anything clickable should be a screen
  */
@@ -34,8 +36,8 @@ public class InputHandler {
     //the frame of the screen that was open last tick
     private static UIFrame screenFrame;
 
-    //out of bounds, the same position overlays use when nothing can be hovered
-    private static final int NO_POSITION = Integer.MAX_VALUE;
+    //out of bounds, so nothing is hovered. Used for mouse events that are not at any position
+    public static final int NO_POSITION = Integer.MAX_VALUE;
 
     //the mouse buttons overlays got a down event for, but no up event yet
     private static final Map<Integer,MouseButtonInfo> pressedButtons = new HashMap<>();
@@ -56,6 +58,16 @@ public class InputHandler {
             }
         }
         //repeats are ignored, the held events replace them
+    }
+
+    public static boolean isPhysicallyDown(MouseButtonInfo button){
+        if(isPhysicallyDown(button.button())) return true;
+        //on mac, control and left click is turned into a right click
+        return InputQuirks.SIMULATE_RIGHT_CLICK_WITH_LONG_LEFT_CLICK
+                && button.button() == InputConstants.MOUSE_BUTTON_RIGHT && isPhysicallyDown(InputConstants.MOUSE_BUTTON_LEFT);
+    }
+    private static boolean isPhysicallyDown(int button){
+        return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(),button) == GLFW.GLFW_PRESS;
     }
 
     private static void runForOverlays(Supplier<EasyEvent> event){
@@ -90,8 +102,7 @@ public class InputHandler {
     public static void onClientTick(ClientTickEvent.Post event){
         for(MouseButtonInfo button : List.copyOf(pressedButtons.values())){
             //also checks the button itself, since another mod could have canceled the release
-            boolean down = GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(),button.button()) == GLFW.GLFW_PRESS;
-            if(!down || !canOverlaysUseInput()) releaseButton(button);
+            if(!isPhysicallyDown(button) || !canOverlaysUseInput()) releaseButton(button);
         }
 
         for(UIFrame frame : EasyOverlayHandler.getFrames()){
@@ -104,8 +115,14 @@ public class InputHandler {
         if(current != screenFrame){
             UIFrame previous = screenFrame;
             screenFrame = current;
-            if(previous != null) previous.releaseHeldKeys();
+            if(previous != null){
+                previous.releaseHeldKeys();
+                previous.releaseMouseButtons();
+            }
         }
-        if(current != null) current.tickHeldKeys();
+        if(current != null){
+            current.tickHeldKeys();
+            current.releaseLostMouseButtons();
+        }
     }
 }

@@ -5,6 +5,7 @@ import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.EventPhase;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.frame.UIFrame;
+import net.lucent.easygui.gui.layout.v2.CullRegion;
 import net.lucent.easygui.gui.layout.v2.TransformChange;
 import net.lucent.easygui.gui.layout.v2.Transformable;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
@@ -52,7 +53,18 @@ public class RenderableElement extends Transformable {
         if(!guiGraphics.containsPointInScissor((int) x, (int) y)) return false;
         return isPointBounded(x,y);
     }
+    /**
+     * @return true if the point is on a part of this element that is not culled
+     */
     public boolean isPointBounded(int x,int y){
+        CullRegion region = getTransform().getCullRegion();
+        return isPointBoundedByShape(x,y) && (region == null || region.contains(x,y));
+    }
+
+    /**
+     * Ignores culling. Override this one for elements that are not rectangular
+     */
+    public boolean isPointBoundedByShape(int x,int y){
         return getTransform().containsGlobalPoint(x,y);
     }
 
@@ -68,7 +80,11 @@ public class RenderableElement extends Transformable {
         return uiFrame;
     }
     public boolean isActive(){return this.active;}
-    public boolean isVisible(){return this.visible;}
+    /** @return false if it was hidden, or if it is fully culled */
+    public boolean isVisible(){return isMarkedVisible() && !isFullyCulled();}
+    /** @return what was set by setVisible, even if the element is culled */
+    public boolean isMarkedVisible(){return this.visible;}
+    public boolean isFullyCulled(){return getTransform().isFullyCulled();}
 
     //an element is also hidden/inactive when any of its parents are
     public boolean isActiveInTree(){
@@ -77,9 +93,14 @@ public class RenderableElement extends Transformable {
         }
         return true;
     }
+    //a culled parent does not hide its children, since they can be somewhere else
     public boolean isVisibleInTree(){
+        return isVisible() && isMarkedVisibleInTree();
+    }
+    /** @return same as isVisibleInTree, but ignores culling */
+    public boolean isMarkedVisibleInTree(){
         for(RenderableElement element = this;element != null;element = element.getParent()){
-            if(!element.isVisible()) return false;
+            if(!element.isMarkedVisible()) return false;
         }
         return true;
     }

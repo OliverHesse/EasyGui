@@ -1,2 +1,0 @@
--TODO, transform should also include a cull region flag
--TODO there will also be a list of cached cull regions for all parent cull regions

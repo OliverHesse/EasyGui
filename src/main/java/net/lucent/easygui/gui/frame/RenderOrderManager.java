@@ -1,6 +1,7 @@
 package net.lucent.easygui.gui.frame;
 
 import net.lucent.easygui.gui.RenderableElement;
+import net.lucent.easygui.gui.layout.v2.CullRegion;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
@@ -42,12 +43,14 @@ public class RenderOrderManager {
     public void render(RenderableElement root,GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
         for(RenderableElement element : getOrderedElements(root)){
             if(!element.isActiveInTree() || !element.isVisibleInTree()) continue;
+            CullRegion region = element.getTransform().getCullRegion();
+            if(region != null) region.enable(graphics);
             graphics.pose().pushMatrix();
             graphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
             element.render(graphics,mouseX,mouseY,delta);
 
             graphics.pose().popMatrix();
-
+            if(region != null) region.disable(graphics);
         }
     }
 

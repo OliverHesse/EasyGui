@@ -17,25 +17,10 @@ public class EasyDraggableElement extends RenderableElement {
     public EasyDraggableElement(UIFrame frame, int x, int y) {
         super(frame, x, y);
         addEventListener(EasyEvents.MOUSE_DOWN_EVENT,this::onMouseDown);
-        addEventListener(EasyEvents.MOUSE_UP_EVENT,this::onMouseUp);
-        addEventListener(EasyEvents.MOUSE_MOVE_EVENT,this::mouseMoveEvent);
-        addEventListener(EasyEvents.MOUSE_DRAG_EVENT,this::mouseDragEvent);
-        //the events above are not run once the mouse is somewhere else
-        addEventListener(EasyEvents.GLOBAL_MOUSE_DOWN_EVENT,(easyEvent -> {
-            if(isOwnEvent(easyEvent)) return;
-            stopDrag(easyEvent);
-            setLayer(0);
-        }));
-        addEventListener(EasyEvents.GLOBAL_MOUSE_UP_EVENT,(easyEvent -> {
-            if(!isOwnEvent(easyEvent)) stopDrag(easyEvent);
-        }));
-        addEventListener(EasyEvents.GLOBAL_MOUSE_MOVE_EVENT,(easyEvent -> {
-            //the mouse can be ahead of the element during a fast drag
-            if(isOwnEvent(easyEvent) || isPressed()) return;
-            if(isHovered()) setHovered(false);
-            setLayer(0);
-        }));
-
+        //only the press has to be on this element. After that the mouse can be anywhere, e.g. ahead of it or where it is culled
+        addEventListener(EasyEvents.GLOBAL_MOUSE_DOWN_EVENT,this::onGlobalMouseDown);
+        addEventListener(EasyEvents.GLOBAL_MOUSE_MOVE_EVENT,this::onGlobalMouseMove);
+        addEventListener(EasyEvents.GLOBAL_MOUSE_UP_EVENT,this::onGlobalMouseUp);
     }
 
     //also true for events on a child, unless something in between handles clicks itself (e.g. a button inside this element)
@@ -43,34 +28,15 @@ public class EasyDraggableElement extends RenderableElement {
         return EventHelper.getClosestListener(event.getTarget(),EasyEvents.MOUSE_DOWN_EVENT) == this;
     }
 
-    //the mouse was pressed or released somewhere else
-    private void stopDrag(EasyEvent event){
-        if(!isPressed() || !(event instanceof EasyMouseEvent easyMouseEvent)) return;
-        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;
+    //being culled does not count, so it can be dragged out of view and back
+    private boolean canBeDragged(){
+        return isActiveInTree() && isMarkedVisibleInTree();
+    }
+
+    private void stopDrag(){
         setPressed(false);
         setHovered(false);
         setLayer(0);
-    }
-
-    public void mouseDragEvent(EasyEvent event){
-        if(!(event instanceof EasyMouseEvent easyMouseEvent)) return; //make sure the right event was called (should always be this but double check)
-
-        if(isPressed()){
-
-            //keep the point that was grabbed under the mouse
-            Vector2i point = getTransform().localPoint(easyMouseEvent.getMousePosition());
-            moveBy(point.x-clickedMouseX,point.y-clickedMouseY);
-        }
-    }
-
-
-
-    public void mouseMoveEvent(EasyEvent event){
-        if(!(event instanceof EasyMouseEvent easyMouseEvent)) return; //make sure the right event was called (should always be this but double check)
-        setHovered(isOwnEvent(easyMouseEvent)); //the target of these events is the highest priority ordered element
-
-
-
     }
 
     public void onMouseDown(EasyEvent event){
@@ -83,13 +49,40 @@ public class EasyDraggableElement extends RenderableElement {
         clickedMouseY =  point.y;
         if(isHovered()) setLayer(100);
     }
-    public void onMouseUp(EasyEvent event){
-        if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
-        if(!isOwnEvent(easyMouseEvent)) return;//make sure mouse was released over this element
-        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
-        if(isPressed()) setLayer(10);
-        setPressed(false); //reset
 
+    private void onGlobalMouseDown(EasyEvent event){
+        if(!(event instanceof EasyMouseEvent easyMouseEvent) || isOwnEvent(event)) return;
+        if(!isPressed()) setLayer(0);
+        else if(easyMouseEvent.getMouseEvent().button() == InputConstants.MOUSE_BUTTON_LEFT) stopDrag(); //never got the release
+    }
+
+    private void onGlobalMouseMove(EasyEvent event){
+        if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;
+        if(isPressed() && !canBeDragged()) stopDrag();
+        if(isPressed()){
+            //keep the point that was grabbed under the mouse
+            Vector2i point = getTransform().localPoint(easyMouseEvent.getMousePosition());
+            moveBy(point.x-clickedMouseX,point.y-clickedMouseY);
+            return;
+        }
+        boolean hovered = isOwnEvent(event); //the target of these events is the highest priority ordered element
+        if(isHovered() != hovered) setHovered(hovered);
+        if(!hovered) setLayer(0);
+    }
+
+    private void onGlobalMouseUp(EasyEvent event){
+        if(!isPressed() || !(event instanceof EasyMouseEvent easyMouseEvent)) return;
+        if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
+        if(isOwnEvent(event) && canBeDragged()){
+            setPressed(false);
+            setLayer(10);
+        }else stopDrag();
+    }
+
+    @Override
+    public void onRemoved(){
+        super.onRemoved();
+        stopDrag();
     }
 
     //==================== GETTERS AND SETTERS====================

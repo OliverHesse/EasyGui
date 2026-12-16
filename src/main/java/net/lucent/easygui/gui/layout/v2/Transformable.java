@@ -48,6 +48,7 @@ public abstract class Transformable {
     public float getRotation(){return transform.getRotation();}
     public int getLayer(){return transform.getLayer();}
     public int getGlobalLayer(){return transform.getGlobalLayer();}
+    public boolean isCullable(){return transform.isCullable();}
 
     //========================== POSITION ==========================
 
@@ -143,11 +144,24 @@ public abstract class Transformable {
         changed(TransformChange.LAYER);
     }
 
+    //========================== CULLING ==========================
+
+    /**
+     * @param cullable true = everything inside this element is only drawn, and can only be clicked, where it is inside
+     *                 the area of this element. The element itself is not affected, and neither is anything with PositioningContext.FIXED.
+     *                 If this element is rotated the unrotated box around it is used
+     */
+    public void setCullable(boolean cullable){
+        if(cullable == isCullable()) return;
+        transform.setCullable(cullable);
+        changed(TransformChange.CULLING);
+    }
+
     //========================== UPDATING ==========================
 
     /**
      * Makes several changes but only rebuilds and notifies once, at the end.
-     * Matrices, global positions and global layers are out of date until then. Can be nested.
+     * Matrices, global positions, cull regions and global layers are out of date until then. Can be nested.
      */
     public void batchTransform(Runnable changes){
         batchDepth++;

@@ -23,6 +23,11 @@ public class Transform {
 
     private float rotation = 0; //radians
 
+    private boolean cullable = false;
+    private CullRegion cullRegion; //null = not limited
+    private CullRegion childCullRegion;
+    private boolean fullyCulled = false;
+
     private PositioningContext positioningContext;
     private PositioningRule positioningRuleX;
     private PositioningRule positioningRuleY;
@@ -77,6 +82,15 @@ public class Transform {
     /** layer within the whole frame, this is what decides the render order */
     public int getGlobalLayer(){return globalLayer;}
 
+    /** true = everything inside this element is limited to its area. Does not affect the element itself */
+    public boolean isCullable(){return cullable;}
+    /** the overlap of all cull regions that apply to this element, or null if there are none */
+    public CullRegion getCullRegion(){return cullRegion;}
+    /** same, but for what is inside this element */
+    public CullRegion getChildCullRegion(){return childCullRegion;}
+    /** true if no part of this element is inside its cull region. Never true for elements without a size, since those can draw anywhere */
+    public boolean isFullyCulled(){return fullyCulled;}
+
     public Matrix3x2fc getPositionMatrix(){return positionMatrix;}
     public Matrix3x2fc getTransformMatrix(){return transformMatrix;}
 
@@ -125,6 +139,7 @@ public class Transform {
     void setScale(float x,float y){scale.set(x,y);}
     void setRotation(float rotation){this.rotation = rotation;}
     void setLayer(int layer){this.layer = layer;}
+    void setCullable(boolean cullable){this.cullable = cullable;}
     void setPositioningContext(PositioningContext context){this.positioningContext = context;}
     void setPositioningRules(PositioningRule xRule,PositioningRule yRule){
         this.positioningRuleX = xRule;
@@ -134,7 +149,7 @@ public class Transform {
     //========================== METHODS ==========================
 
     /**
-     * rebuilds the matrices and global layer, the parent must already be up to date
+     * rebuilds the matrices, cull regions and global layer, the parent must already be up to date
      * @return true if the global layer changed
      */
     boolean rebuild(){
@@ -144,6 +159,11 @@ public class Transform {
 
         transformMatrix = positionMatrix.scale(getScaleX(),getScaleY(),new Matrix3x2f()).rotate(getRotation());
         globalTransformMatrix = globalPositionMatrix.scale(getScaleX(),getScaleY(),new Matrix3x2f()).rotate(getRotation());
+
+        cullRegion = positioningContext.getCullContext(element);
+        childCullRegion = cullable ? CullRegion.of(globalTransformMatrix,getWidth(),getHeight()).intersect(cullRegion) : cullRegion;
+        fullyCulled = cullRegion != null && getWidth() > 0 && getHeight() > 0
+                && !cullRegion.overlaps(globalTransformMatrix,getWidth(),getHeight());
 
         int oldLayer = globalLayer;
         globalLayer = positioningContext.getLayerContext(element) + layer;

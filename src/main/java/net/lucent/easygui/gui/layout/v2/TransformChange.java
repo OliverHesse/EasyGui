@@ -9,5 +9,7 @@ public enum TransformChange {
     SHAPE,
     SCALE,
     ROTATION,
-    LAYER
+    LAYER,
+    /** if the element culls what is inside it */
+    CULLING
 }

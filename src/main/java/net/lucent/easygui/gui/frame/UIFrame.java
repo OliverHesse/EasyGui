@@ -6,6 +6,7 @@ import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.EventHelper;
+import net.lucent.easygui.gui.events.InputHandler;
 import net.lucent.easygui.gui.events.type.EasyKeyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.client.Minecraft;
@@ -17,6 +18,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositione
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -58,6 +60,9 @@ public class UIFrame {
         private HeldKey(KeyEvent event){this.event = event;}
     }
     private final LinkedHashMap<InputConstants.Key,HeldKey> heldKeys = new LinkedHashMap<>();
+
+    //buttons that were pressed in this frame and not released yet
+    private final LinkedHashMap<Integer,MouseButtonInfo> pressedButtons = new LinkedHashMap<>();
 
     private boolean shouldRenderLabels;
 
@@ -356,7 +361,8 @@ public class UIFrame {
 
     //===================================== EVENT HANDLER================================
     public boolean mouseClicked(MouseButtonEvent event,boolean doubleClicked) {
-
+        //added before any listener runs, so it is still released if one of them closes this frame
+        pressedButtons.put(event.button(),event.buttonInfo());
 
         EasyEvent globalEvent = EasyMouseEvent.MouseDownEvent(highestPriorityHoveredElement,event,doubleClicked,true);
         EventHandler.runForAllChildren(globalEvent,this);
@@ -367,6 +373,7 @@ public class UIFrame {
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
     public boolean mouseReleased(MouseButtonEvent event) {
+        pressedButtons.remove(event.button());
         EasyEvent globalEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
         if(highestPriorityHoveredElement == null) return false;
@@ -469,6 +476,30 @@ public class UIFrame {
         for(HeldKey heldKey : List.copyOf(heldKeys.values())){
             if(heldKeys.containsValue(heldKey)) keyReleased(heldKey.event);
         }
+    }
+
+    /**
+     * Releases the mouse buttons that are not down anymore, but whose release never got here.
+     * Called once per client tick by InputHandler while this frame is open
+     */
+    public void releaseLostMouseButtons(){
+        for(MouseButtonInfo button : List.copyOf(pressedButtons.values())){
+            if(!InputHandler.isPhysicallyDown(button)) releaseMouseButton(button);
+        }
+    }
+
+    /**
+     * Releases all pressed mouse buttons. Called by InputHandler when this frame stops getting mouse events
+     */
+    public void releaseMouseButtons(){
+        for(MouseButtonInfo button : List.copyOf(pressedButtons.values())) releaseMouseButton(button);
+    }
+
+    //only runs the global event without a target, so this never counts as a click
+    private void releaseMouseButton(MouseButtonInfo button){
+        if(!pressedButtons.remove(button.button(),button)) return; //a listener already released it
+        MouseButtonEvent event = new MouseButtonEvent(InputHandler.NO_POSITION,InputHandler.NO_POSITION,button);
+        EventHandler.runForAllChildren(EasyMouseEvent.MouseUpEvent(null,event,true),this);
     }
 
     private static boolean isPhysicallyDown(KeyEvent event){
