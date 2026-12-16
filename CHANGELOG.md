@@ -74,6 +74,7 @@ This release rewrites how elements are positioned, layered and culled, and rebui
 - Overlays now get key events, and global mouse press, release and scroll events, while no screen is open.
 - `removeChild`, `setFocusable`, `isActiveInTree`, `isVisibleInTree`, `EventHelper.getClosestListener` and `EasyOverlayHandler.getFrames`.
 - `UIFrame.setTooltipForNextFrame`, which draws a tooltip on top of everything while keeping its scale.
+- `UIFrame.getElementAt`, which returns the topmost element at a point, and `UIFrame.isOutside`, which can be overridden to decide where a click drops the carried item.
 
 ### Changed
 
@@ -97,6 +98,9 @@ This release rewrites how elements are positioned, layered and culled, and rebui
 - Custom overlays were still shown while the HUD was hidden with F1.
 - Slots, highlights and carried items in container screens could disturb the drawing of everything after them.
 - Item tooltips in container screens ignored the scale of their slot.
+- Clicking a background or a button in a container screen dropped the carried item, and clicking in the top left corner of the screen did not.
+- Slots without a linked element could still be hovered and clicked in the top left corner of the screen, although they are not drawn.
+- Scrolling over a bundle in a container screen did not select an item in it.
 
 ### Removed
 

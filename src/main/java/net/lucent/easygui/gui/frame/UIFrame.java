@@ -1,6 +1,7 @@
 package net.lucent.easygui.gui.frame;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.EasyEvents;
@@ -9,6 +10,7 @@ import net.lucent.easygui.gui.events.EventHelper;
 import net.lucent.easygui.gui.events.InputHandler;
 import net.lucent.easygui.gui.events.type.EasyKeyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
+import net.lucent.easygui.gui.layout.CullRegion;
 import net.minecraft.client.Minecraft;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -63,6 +65,9 @@ public class UIFrame {
 
     //buttons that were pressed in this frame and not released yet
     private final LinkedHashMap<Integer,MouseButtonInfo> pressedButtons = new LinkedHashMap<>();
+
+    //if the last mouse press or release was outside of the GUI
+    private boolean clickedOutside;
 
     private boolean shouldRenderLabels;
 
@@ -181,6 +186,34 @@ public class UIFrame {
     }
     public String getCarriedItemSlot(){
         return carriedItemSlot;
+    }
+
+    /**
+     * @return the topmost visible and active element at this point, or null
+     */
+    public RenderableElement getElementAt(int x,int y){
+        return renderOrderManager.getElementBoundedBy(root,x,y);
+    }
+
+    /**
+     * Decides what counts as outside of the GUI, which is where a click drops the carried item.
+     * By default that is everywhere without an element. Can be overridden
+     */
+    public boolean isOutside(double mouseX,double mouseY){
+        RenderableElement element = getElementAt((int) mouseX,(int) mouseY);
+        return element == null || fillsScreen(element);
+    }
+    /**
+     * @return true if the last mouse press or release was outside of the GUI
+     */
+    public boolean hasClickedOutside(){return clickedOutside;}
+
+    //e.g. a root or a backdrop as large as the screen, otherwise nothing would ever be outside
+    private static boolean fillsScreen(RenderableElement element){
+        Window window = Minecraft.getInstance().getWindow();
+        CullRegion area = CullRegion.of(element.getTransform().getGlobalTransformMatrix(),element.getWidth(),element.getHeight());
+        return area.getLeft() <= 0 && area.getTop() <= 0
+                && area.getRight() >= window.getGuiScaledWidth() && area.getBottom() >= window.getGuiScaledHeight();
     }
 
     //========================= RUNTIME ==========================
@@ -307,12 +340,13 @@ public class UIFrame {
         guiGraphics.pose().mul(itemTransform);
         return true;
     }
+    /**
+     * Slots without a linked element are not drawn, so they can't be hovered or clicked either
+     * @return null = use minecraft's own check, only for frames that override this
+     */
     public Boolean isHoveringSlot(Slot slot, double mouseX, double mouseY) {
-        if(hasRenderableLinkedToSlot(slot.index)){
-            RenderableElement element = getSlotLinkedRenderable(slot.index);
-            return element.isActiveInTree() && element.isVisibleInTree() && element.isPointBounded((int) mouseX, (int) mouseY);
-        }
-        return null;
+        RenderableElement element = getSlotLinkedRenderable(slot.index);
+        return element != null && element.isActiveInTree() && element.isVisibleInTree() && element.isPointBounded((int) mouseX, (int) mouseY);
     }
 
     //======================= ELEMENT LIFECYCLE =======================
@@ -357,6 +391,8 @@ public class UIFrame {
 
     //===================================== EVENT HANDLER================================
     public boolean mouseClicked(MouseButtonEvent event,boolean doubleClicked) {
+        //checked before any listener runs, since one of them could hide what was clicked
+        clickedOutside = isOutside(event.x(),event.y());
         //added before any listener runs, so it is still released if one of them closes this frame
         pressedButtons.put(event.button(),event.buttonInfo());
 
@@ -369,6 +405,7 @@ public class UIFrame {
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
     public boolean mouseReleased(MouseButtonEvent event) {
+        clickedOutside = isOutside(event.x(),event.y()); //before any listener, see mouseClicked
         pressedButtons.remove(event.button());
         EasyEvent globalEvent = EasyMouseEvent.MouseUpEvent(highestPriorityHoveredElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);

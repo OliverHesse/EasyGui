@@ -456,6 +456,10 @@ Overlays are hidden with F1. They get key events, and global mouse press, releas
 
 `EasyContainerScreen` works with a normal menu. An element with the id `slot_index_<n>` decides where slot `n` of the menu is, and whether it is visible.
 
+Slots without an element are not drawn and can't be clicked.
+
+Clicking where there is no element drops the item the player is holding, as in vanilla. An element that fills the whole screen, such as a root or a dark backdrop, doesn't count. Override `isOutside` in your `UIFrame` to change this.
+
 In your menu, create every slot at **(0, 0)**. The position of the slot is added to that of the element, so anything else would move the item away from it:
 
 ```java
@@ -501,7 +505,7 @@ Register it for your menu type in `RegisterMenuScreensEvent`, as you would with 
 - **Nothing shows up.** Check that the frame has a root, that the colour has an opacity (`0xFF...`), and that buttons and containers have a size.
 - **A centred element is off to the bottom right.** `CENTER` places its top left corner in the middle. Subtract half of its size.
 - **An `END` element is off screen.** x and y have to be at least its width and height.
-- **The layout is wrong after overriding `init()`.** Always call `super.init()` in your screen. It also handles resizing.
+- **The layout is wrong after overriding `init()`.** Always call `super.init()` in your screen. It also handles resizing. In container screens, vanilla features such as scrolling through bundles also need it.
 - **An overlay never appears.** Check that it is registered in `RegisterEasyOverlaysEvent`, and that the class has `value = Dist.CLIENT`. See [Overlays](#overlays).
 - **Items are not where their slot element is.** Create the slots in the menu at (0, 0).
 - **A child just added is missing from `getRenderableChildren()`.** Changes take effect in the next frame. `getChildren()` already includes new children.

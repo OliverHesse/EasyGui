@@ -91,6 +91,11 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     }
 
     @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
+        return getUIFrame().hasClickedOutside();
+    }
+
+    @Override
     public void extractFloatingItem(GuiGraphicsExtractor graphics, ItemStack carried, int x, int y, @Nullable String itemCount) {
         if(getUIFrame().renderFloatingItem(graphics,carried,x,y,itemCount)){
             super.extractFloatingItem(graphics, carried, 0, 0, itemCount);
