@@ -20,6 +20,7 @@ public class EasyEvents {
     public static String MOUSE_DRAG_EVENT = "mouse_drag_event";
     public static String KEY_DOWN_EVENT = "key_press_event";
     public static String KEY_UP_EVENT = "key_up_event";
+    public static String KEY_HELD_EVENT = "key_held_event";
     public static String CHILD_POSITION_TRANSFORM_CHANGED_EVENT = "child_position_transform_changed_event";
     public static String CHILD_TRANSFORM_CHANGED_EVENT = "child_transform_changed_event";
 
@@ -38,5 +39,6 @@ public class EasyEvents {
     public static String GLOBAL_MOUSE_DRAG_EVENT = "global_mouse_drag_event";
     public static String GLOBAL_KEY_DOWN_EVENT = "global_key_press_event";
     public static String GLOBAL_KEY_UP_EVENT = "global_key_up_event";
+    public static String GLOBAL_KEY_HELD_EVENT = "global_key_held_event";
 
 }

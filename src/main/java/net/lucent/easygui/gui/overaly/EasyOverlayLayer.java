@@ -1,6 +1,5 @@
 package net.lucent.easygui.gui.overaly;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.screen.IEasyScreen;
 import net.minecraft.client.DeltaTracker;
@@ -9,14 +8,10 @@ import net.minecraft.client.MouseHandler;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-import net.minecraft.client.input.KeyEvent;
-
-import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.gui.GuiLayer;
 
 
-//TODO add all events
-//TODO add mouse move events since i can tell mc to "release mouse"
+
 public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
 
     private  UIFrame frame;
@@ -38,6 +33,9 @@ public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
 
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker) {
+        //minecraft only does this for its own layers
+        if(Minecraft.getInstance().options.hideGui) return;
+
         MouseHandler handler = Minecraft.getInstance().mouseHandler;
         int width =  Minecraft.getInstance().getWindow().getWidth();
         int height =  Minecraft.getInstance().getWindow().getHeight();
@@ -49,26 +47,20 @@ public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
             oldGuiScale = scale;
         }
 
-        double mouseX = handler.xpos()/scale;
-        double mouseY = handler.ypos()/scale;
-        //run every frame, so an element also finds out when it moved under (or away from) a mouse that is not moving
-        getUIFrame().mouseMoved(mouseX,mouseY);
-        getUIFrame().run(guiGraphics,(int) mouseX,(int) mouseY,deltaTracker.getGameTimeDeltaTicks());
+        //out of bounds, so nothing is hovered while the mouse is locked or used by a screen
+        int mouseX = Integer.MAX_VALUE;
+        int mouseY = Integer.MAX_VALUE;
+        if(!handler.isMouseGrabbed() && Minecraft.getInstance().screen == null){
+            double scaledX = handler.xpos()/scale;
+            double scaledY = handler.ypos()/scale;
+            mouseX = (int) scaledX;
+            mouseY = (int) scaledY;
+            //run every frame, so an element also finds out when it moved under (or away from) a mouse that is not moving
+            getUIFrame().mouseMoved(scaledX,scaledY);
+        }
+        getUIFrame().run(guiGraphics,mouseX,mouseY,deltaTracker.getGameTimeDeltaTicks());
         getUIFrame().renderDeferredTooltip(guiGraphics);
     }
-
-    //TODO not subscribed to anything yet, so overlays do not get key events
-    public void onInputEvent(InputEvent.Key keyEvent){
-        if(keyEvent.getAction() == InputConstants.PRESS){
-            getUIFrame().keyPressed(new KeyEvent(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers()));
-        }else{
-            getUIFrame().keyReleased(new KeyEvent(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers()));
-        }
-    }
-
-
-
-
 
     @Override
     public void setUIFrame(UIFrame frame) {

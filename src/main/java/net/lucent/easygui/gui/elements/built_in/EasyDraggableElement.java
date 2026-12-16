@@ -23,7 +23,8 @@ public class EasyDraggableElement extends RenderableElement {
             if(easyEvent.getTarget() != this) setLayer(0);
         }));
         addEventListener(EasyEvents.GLOBAL_MOUSE_MOVE_EVENT,(easyEvent -> {
-            if(easyEvent.getTarget() != this) setLayer(0);
+            //the mouse can be ahead of the element during a fast drag
+            if(easyEvent.getTarget() != this && !isPressed()) setLayer(0);
         }));
 
     }

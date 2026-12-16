@@ -94,15 +94,10 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
 
 
 
+    //also called by minecraft on every resize
     @Override
     protected void init() {
         getUIFrame().onWindowResize(Minecraft.getInstance());
-    }
-
-    @Override
-    public void resize(int width, int height) {
-        super.resize(width, height);
-        getUIFrame().onWindowResize(minecraft);
     }
 
     @Override

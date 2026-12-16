@@ -1,5 +1,6 @@
 package net.lucent.easygui.gui.frame;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.EasyEvents;
@@ -28,6 +29,7 @@ import org.joml.Vector2ic;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -49,6 +51,13 @@ public class UIFrame {
 
     private RenderableElement highestPriorityHoveredElement;
     private RenderableElement focusedElement;
+
+    private static class HeldKey{
+        private final KeyEvent event;
+        private int ticks;
+        private HeldKey(KeyEvent event){this.event = event;}
+    }
+    private final LinkedHashMap<InputConstants.Key,HeldKey> heldKeys = new LinkedHashMap<>();
 
     private boolean shouldRenderLabels;
 
@@ -367,11 +376,15 @@ public class UIFrame {
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
     public void mouseMoved(double mouseX, double mouseY){
-        EasyEvent globalEvent = EasyMouseEvent.MouseMoveEvent(highestPriorityHoveredElement,mouseX,mouseY,true);
-        EventHandler.runForAllChildren(globalEvent,this);
-        if(highestPriorityHoveredElement == null) return;
+        //highestPriorityHoveredElement is from the last frame, so it might not be under the mouse anymore.
+        //it is not updated here because a drag event can follow, which should still go to the element being dragged
+        RenderableElement target = renderOrderManager.getElementBoundedBy(root,(int) mouseX,(int) mouseY);
 
-        EasyEvent targetedEvent = EasyMouseEvent.MouseMoveEvent(highestPriorityHoveredElement,mouseX,mouseY);
+        EasyEvent globalEvent = EasyMouseEvent.MouseMoveEvent(target,mouseX,mouseY,true);
+        EventHandler.runForAllChildren(globalEvent,this);
+        if(target == null) return;
+
+        EasyEvent targetedEvent = EasyMouseEvent.MouseMoveEvent(target,mouseX,mouseY);
         EventHandler.runEvent(targetedEvent);
 
 
@@ -399,6 +412,10 @@ public class UIFrame {
     }
 
     public boolean keyPressed(KeyEvent event) {
+        //added before any listener runs, so it is still released if one of them closes this frame
+        //screens also call this for every repeat, that does not restart the hold
+        heldKeys.putIfAbsent(InputConstants.getKey(event),new HeldKey(event));
+
         EasyEvent globalEvent = EasyKeyEvent.KeyDownEvent(focusedElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
@@ -410,13 +427,54 @@ public class UIFrame {
 
 
     public boolean keyReleased(KeyEvent event) {
-        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event,true);
+        //null if the key was already down before this frame was shown
+        HeldKey heldKey = heldKeys.remove(InputConstants.getKey(event));
+        int heldTicks = heldKey == null ? 0 : heldKey.ticks;
+
+        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event,heldTicks,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(focusedElement == null) return false;
-        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event);
+        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event,heldTicks,false);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
+    }
+
+    public boolean isKeyHeld(KeyEvent event){
+        return heldKeys.containsKey(InputConstants.getKey(event));
+    }
+
+    /**
+     * Runs the key held events. Called once per client tick by InputHandler while this frame can get key events
+     */
+    public void tickHeldKeys(){
+        for(HeldKey heldKey : List.copyOf(heldKeys.values())){
+            //a listener of an earlier key could have released this one
+            if(!heldKeys.containsValue(heldKey)) continue;
+            //the release never got here, e.g. another mod canceled it
+            if(!isPhysicallyDown(heldKey.event)){
+                keyReleased(heldKey.event);
+                continue;
+            }
+            heldKey.ticks++;
+            EventHandler.runForAllChildren(EasyKeyEvent.KeyHeldEvent(focusedElement,heldKey.event,heldKey.ticks,true),this);
+            if(focusedElement != null) EventHandler.runEvent(EasyKeyEvent.KeyHeldEvent(focusedElement,heldKey.event,heldKey.ticks));
+        }
+    }
+
+    /**
+     * Releases all held keys. Called by InputHandler when this frame stops getting key events
+     */
+    public void releaseHeldKeys(){
+        for(HeldKey heldKey : List.copyOf(heldKeys.values())){
+            if(heldKeys.containsValue(heldKey)) keyReleased(heldKey.event);
+        }
+    }
+
+    private static boolean isPhysicallyDown(KeyEvent event){
+        //keys without a key code can not be checked, so those wait for their release event
+        if(event.key() == InputConstants.UNKNOWN.getValue()) return true;
+        return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(),event.key());
     }
 
 

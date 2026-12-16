@@ -26,10 +26,9 @@ public class HealthBar extends RenderableElement {
 
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        //ensures it is only visible in survival when hideGUI is not enabled
-        if(Minecraft.getInstance().options.hideGui ||
-                (Minecraft.getInstance().gameMode != null &&
-                        !Minecraft.getInstance().gameMode.canHurtPlayer())) return;
+        //ensures it is only visible in survival
+        if(Minecraft.getInstance().gameMode != null &&
+                !Minecraft.getInstance().gameMode.canHurtPlayer()) return;
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         //makes sure the rest of the GUI renders properly,if you want exact values check mc source code
         Minecraft.getInstance().gui.leftHeight += 10;
