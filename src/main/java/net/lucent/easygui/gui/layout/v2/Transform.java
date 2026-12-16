@@ -1,22 +1,25 @@
 package net.lucent.easygui.gui.layout.v2;
 
-import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.events.EasyEvents;
-import net.lucent.easygui.gui.events.EventHandler;
-import net.lucent.easygui.gui.events.type.EasyEvent;
 import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
 import org.joml.Vector2i;
 
+/**
+ * Holds the transform data of an element and the matrices built from it.
+ * Read only outside this package: changes go through {@link Transformable}, which makes sure
+ * children are rebuilt, the render order is updated and events are run.
+ */
 public class Transform {
-    private final RenderableElement element;
+    private final Transformable element;
     private final Vector2i position = new Vector2i();
     //TODO add some sort of shape class?
-    private Vector2i shape = new Vector2i();
+    private final Vector2i shape = new Vector2i();
 
-    private Vector2f scale = new Vector2f();
+    private final Vector2f scale = new Vector2f(1,1);
 
-    private int layer = 0;
+    private int layer = 0; //relative to the layer given by the positioning context
+    private int globalLayer = 0;
 
     private float rotation = 0; //radians
 
@@ -24,148 +27,126 @@ public class Transform {
     private PositioningRule positioningRuleX;
     private PositioningRule positioningRuleY;
 
-
-
     private Matrix3x2f positionMatrix = new Matrix3x2f();
     private Matrix3x2f transformMatrix = new Matrix3x2f();
 
     private Matrix3x2f globalPositionMatrix = new Matrix3x2f();
     private Matrix3x2f globalTransformMatrix = new Matrix3x2f();
 
-    private boolean canBuild = true;
-
-    public Transform( RenderableElement element,PositioningContext context, PositioningRule xRule, PositioningRule yRule){
-
+    Transform(Transformable element, PositioningContext context, PositioningRule xRule, PositioningRule yRule){
         this.element = element;
         this.positioningContext = context;
         this.positioningRuleX = xRule;
         this.positioningRuleY = yRule;
     }
-    //========================== GETTERS AND SETTERS ==========================
 
-    public void setPositioningContext(PositioningContext context){
-        this.positioningContext = context;
-        buildMatrices();
-    }
-    public void setPositioningRuleX(PositioningRule rule){
-        setPositioningRuleX(rule,false);
-    }
-    public void setPositioningRuleX(PositioningRule rule,boolean maintainRawPosition){
-        PositioningRule oldRule = positioningRuleX;
-        positioningRuleX = rule;
-        if(maintainRawPosition){
-            //since the "true" x value is maintained we do not need to rebuild a matrix
-            int rawX = oldRule.getRawValue(getX(),getWidthContext());
-            position.x = positioningRuleX.getValue(rawX,getWidthContext());
-        }else buildMatrices();
+    //========================== GETTERS ==========================
 
-    }
-    public void setPositioningRuleY(PositioningRule rule){
-        setPositioningRuleY(rule,false);
-    }
-    public void setPositioningRuleY(PositioningRule rule,boolean maintainRawPosition){
-        PositioningRule oldRule = positioningRuleY;
-        positioningRuleY = rule;
-        if(maintainRawPosition){
-            //since the "true" x value is maintained we do not need to rebuild a matrix
-            int rawY = oldRule.getRawValue(getY(),getHeightContext());
-            position.y = positioningRuleY.getValue(rawY,getHeightContext());
-        }else buildMatrices();
-    }
-
-    private int getWidthContext(){
-        return element.getParent() == null ? element.getUiFrame().getWidth() : element.getParent().getTransform().getWidth();
-    }
-    private int getHeightContext(){
-        return element.getParent() == null ? element.getUiFrame().getHeight() : element.getParent().getTransform().getHeight();
-    }
-
-    public void setX(int x){position.x = x;buildMatrices();}
-    public void setY(int y){position.y = y;buildMatrices();}
-    public void setPosition(int x,int y){position.x = x;position.y = y;buildMatrices();}
+    public PositioningContext getPositioningContext(){return positioningContext;}
+    public PositioningRule getPositioningRuleX(){return positioningRuleX;}
+    public PositioningRule getPositioningRuleY(){return positioningRuleY;}
 
     public int getX(){return position.x;}
     public int getY(){return position.y;}
-
     public Vector2i getPosition() {return new Vector2i(position);}
 
-    public void setWidth(int width){shape.x = width;buildMatrices();}
-    public void setHeight(int height){shape.y = height;buildMatrices();}
-    public void setShape(int width,int height){shape.x = width;shape.y = height;buildMatrices();}
+    /** x and y as they would be with PositioningRule.START */
+    public int getRawX(){return positioningRuleX.getRawValue(position.x,positioningContext.getContextWidth(element));}
+    public int getRawY(){return positioningRuleY.getRawValue(position.y,positioningContext.getContextHeight(element));}
 
     public int getWidth(){return shape.x;}
     public int getHeight(){return shape.y;}
-
     public Vector2i getShape(){return new Vector2i(shape);}
 
-
-    public void setScaleX(float x){scale.x = x;buildMatrices();}
-    public void setScaleY(float y){scale.y = y;buildMatrices();}
-    public void setScale(float x,float y){scale.x = x;scale.y = y;buildMatrices();}
-    public void setScale(float scale){this.scale.x = scale;this.scale.y=scale;buildMatrices();}
     public float getScaleX(){return scale.x;}
     public float getScaleY(){return scale.y;}
-
     public Vector2f getScale() {return new Vector2f(scale);}
 
-    public void setLayer(int layer){this.layer =layer;}
-    public int getLayer(){return layer;}
-
-    public void setRotation(float rotation){this.rotation = rotation;buildMatrices();}
-    public float getRotation(){return rotation;}
-
-    public void blockBuild(){canBuild = false;}
-    public void build(){
-        canBuild = true;
-        buildMatrices();
+    /** scale on screen, including all parents and the frame. Rotation does not affect it */
+    public Vector2f getGlobalScale(){
+        return new Vector2f(
+                new Vector2f(globalTransformMatrix.m00,globalTransformMatrix.m01).length(),
+                new Vector2f(globalTransformMatrix.m10,globalTransformMatrix.m11).length()
+        );
     }
 
+    public float getRotation(){return rotation;}
 
-    public Matrix3x2f getPositionMatrix(){return positionMatrix;}
-    public Matrix3x2f getTransformMatrix(){return transformMatrix;}
+    /** layer relative to the positioning context */
+    public int getLayer(){return layer;}
+    /** layer within the whole frame, this is what decides the render order */
+    public int getGlobalLayer(){return globalLayer;}
 
-    public Matrix3x2f getGlobalPositionMatrix(){return globalPositionMatrix;}
-    public Matrix3x2f getGlobalTransformMatrix(){return globalTransformMatrix;}
+    public Matrix3x2fc getPositionMatrix(){return positionMatrix;}
+    public Matrix3x2fc getTransformMatrix(){return transformMatrix;}
+
+    public Matrix3x2fc getGlobalPositionMatrix(){return globalPositionMatrix;}
+    public Matrix3x2fc getGlobalTransformMatrix(){return globalTransformMatrix;}
+
+    //========================== POINTS ==========================
 
     public Vector2i globalPosition(){
-        Vector2f fl =  getGlobalPositionMatrix().transformPosition(new Vector2f());
-        return new Vector2i((int) fl.x, (int) fl.y);
+        return transformPoint(globalPositionMatrix,0,0);
     }
 
     public Vector2i globalCorner(){
-        Vector2f fl = getGlobalTransformMatrix().transformPosition(new Vector2f(getWidth(),getHeight()));
-        return new Vector2i((int) fl.x, (int) fl.y);
+        return transformPoint(globalTransformMatrix,getWidth(),getHeight());
     }
 
     public Vector2i localPoint(Vector2i globalPoint){
-        Vector2f fl =  getGlobalPositionMatrix().invert(new Matrix3x2f()).transformPosition(new Vector2f(globalPoint.x,globalPoint.y));
-        return new Vector2i((int) fl.x, (int) fl.y);
+        return transformPoint(globalPositionMatrix.invert(new Matrix3x2f()),globalPoint.x,globalPoint.y);
+    }
+    public Vector2i globalPoint(Vector2i localPoint){
+        return transformPoint(globalPositionMatrix,localPoint.x,localPoint.y);
     }
 
-    //========================== METHODS ====================================
+    /** checks against the actual shape on screen, so it also works for scaled and rotated elements */
+    public boolean containsGlobalPoint(float x,float y){
+        Vector2f local = globalTransformMatrix.invert(new Matrix3x2f()).transformPosition(new Vector2f(x,y));
+        return local.x >= 0 && local.y >= 0 && local.x < getWidth() && local.y < getHeight();
+    }
 
-    private void buildMatrices(){
-        if(!canBuild) return;
+    private static Vector2i transformPoint(Matrix3x2fc matrix,float x,float y){
+        Vector2f point = matrix.transformPosition(new Vector2f(x,y));
+        return new Vector2i((int) point.x,(int) point.y);
+    }
 
-        int contextWidth = getWidthContext();
-        int contextHeight = getHeightContext();
-        int rawX = positioningRuleX.getRawValue(getX(),contextWidth);
-        int rawY = positioningRuleY.getRawValue(getY(),contextHeight);
+    //========================== SETTERS ==========================
+    // these only store values, Transformable is responsible for calling rebuild
 
+    void setPosition(int x,int y){position.set(x,y);}
+    void setRawPosition(int rawX,int rawY){
+        position.set(
+                positioningRuleX.getValue(rawX,positioningContext.getContextWidth(element)),
+                positioningRuleY.getValue(rawY,positioningContext.getContextHeight(element))
+        );
+    }
+    void setShape(int width,int height){shape.set(width,height);}
+    void setScale(float x,float y){scale.set(x,y);}
+    void setRotation(float rotation){this.rotation = rotation;}
+    void setLayer(int layer){this.layer = layer;}
+    void setPositioningContext(PositioningContext context){this.positioningContext = context;}
+    void setPositioningRules(PositioningRule xRule,PositioningRule yRule){
+        this.positioningRuleX = xRule;
+        this.positioningRuleY = yRule;
+    }
+
+    //========================== METHODS ==========================
+
+    /**
+     * rebuilds the matrices and global layer, the parent must already be up to date
+     * @return true if the global layer changed
+     */
+    boolean rebuild(){
         Matrix3x2f contextMatrix = positioningContext.getContext(element);
-        positionMatrix = new Matrix3x2f().translate(rawX,rawY);
+        positionMatrix = new Matrix3x2f().translate(getRawX(),getRawY());
         globalPositionMatrix = contextMatrix.mul(positionMatrix,new Matrix3x2f());
 
         transformMatrix = positionMatrix.scale(getScaleX(),getScaleY(),new Matrix3x2f()).rotate(getRotation());
         globalTransformMatrix = globalPositionMatrix.scale(getScaleX(),getScaleY(),new Matrix3x2f()).rotate(getRotation());
 
-        triggerEvent();
-    }
-
-    private void triggerEvent(){
-        EasyEvent targetedEvent = new EasyEvent(element, EasyEvents.CHILD_TRANSFORM_CHANGED_EVENT);
-        EasyEvent global = new EasyEvent(element, EasyEvents.ELEMENT_TRANSFORM_CHANGED_EVENT);
-        EventHandler.runEvent(targetedEvent);
-        EventHandler.runForAllChildren(global,element.getUiFrame());
+        int oldLayer = globalLayer;
+        globalLayer = positioningContext.getLayerContext(element) + layer;
+        return oldLayer != globalLayer;
     }
 }

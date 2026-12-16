@@ -11,30 +11,22 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import net.minecraft.client.input.KeyEvent;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.gui.GuiLayer;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.common.NeoForge;
 
 
-//TODO by default cannot detect screen resize
 //TODO add all events
 //TODO add mouse move events since i can tell mc to "release mouse"
 public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
 
     private  UIFrame frame;
     private final EasyOverlayType type;
-    double oldMouseX;
-    double oldMouseY;
     int oldWidth;
     int oldHeight;
     double oldGuiScale = 1.0;
     public EasyOverlayLayer(UIFrame frame, EasyOverlayType type){
         this.frame = frame;
         this.type = type;
-        NeoForge.EVENT_BUS.register(this);
     }
 
     @Override
@@ -57,29 +49,15 @@ public class EasyOverlayLayer implements IEasyScreen, GuiLayer {
             oldGuiScale = scale;
         }
 
-        getUIFrame().mouseMoved(Minecraft.getInstance().mouseHandler.xpos()/scale,Minecraft.getInstance().mouseHandler.ypos()/scale);
-
-        getUIFrame().run(
-                guiGraphics,
-                (int) (Minecraft.getInstance().mouseHandler.xpos()/scale), (int) (Minecraft.getInstance().mouseHandler.ypos()/scale),
-                deltaTracker.getGameTimeDeltaTicks());
+        double mouseX = handler.xpos()/scale;
+        double mouseY = handler.ypos()/scale;
+        //run every frame, so an element also finds out when it moved under (or away from) a mouse that is not moving
+        getUIFrame().mouseMoved(mouseX,mouseY);
+        getUIFrame().run(guiGraphics,(int) mouseX,(int) mouseY,deltaTracker.getGameTimeDeltaTicks());
+        getUIFrame().renderDeferredTooltip(guiGraphics);
     }
 
-    @SubscribeEvent
-    private void onClientTick(ClientTickEvent.Pre event){
-        double mouseX = Minecraft.getInstance().mouseHandler.xpos();
-        double mouseY = Minecraft.getInstance().mouseHandler.ypos();
-        if(oldMouseX != mouseX || oldMouseY != mouseY){
-            getUIFrame().mouseMoved(mouseX,mouseY);
-            oldMouseY = mouseY;
-            oldMouseX = mouseX;
-        }
-
-
-    }
-
-
-
+    //TODO not subscribed to anything yet, so overlays do not get key events
     public void onInputEvent(InputEvent.Key keyEvent){
         if(keyEvent.getAction() == InputConstants.PRESS){
             getUIFrame().keyPressed(new KeyEvent(keyEvent.getKey(),keyEvent.getScanCode(),keyEvent.getModifiers()));

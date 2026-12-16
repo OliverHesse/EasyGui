@@ -4,32 +4,44 @@ import net.lucent.easygui.gui.RenderableElement;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * A class that manages the elements of a frame, as well as the order in which they should be rendered
+ * Manages the order in which the elements of a frame should be rendered.
+ * Elements are ordered by global layer. Within a layer children are above their parent,
+ * and later siblings are above earlier ones.
+ * The order is only rebuilt when it is needed after {@link #markDirty()} was called
  */
 public class RenderOrderManager {
-    private final List<RenderableElement> elements = new ArrayList<>();
+    //lowest element first
+    private List<RenderableElement> elements = List.of();
+    private boolean dirty = true;
 
-    public int getPosition(RenderableElement element){
-        for(int i =0;i<elements.size();i++){
-            if(elements.get(i).getTransform().getLayer() > element.getTransform().getLayer()) return i;
+    public void markDirty(){
+        dirty = true;
+    }
+
+    private List<RenderableElement> getOrderedElements(RenderableElement root){
+        if(dirty){
+            dirty = false;
+            List<RenderableElement> ordered = new ArrayList<>();
+            if(root != null) collectElements(root,ordered);
+            //the sort is stable, so elements on the same layer stay in tree order
+            ordered.sort(Comparator.comparingInt(RenderableElement::getGlobalLayer));
+            elements = ordered;
         }
-        return elements.size();
+        return elements;
     }
 
-    public void addElement(RenderableElement element){
-        elements.remove(element);
-        elements.add(getPosition(element),element);
-    }
-    public void removeElement(RenderableElement element){
-        elements.remove(element);
+    private void collectElements(RenderableElement element,List<RenderableElement> result){
+        result.add(element);
+        for(RenderableElement child : element.getRenderableChildren()) collectElements(child,result);
     }
 
-    public void render(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
-        for(RenderableElement element: elements){
-            if(!element.isActive() || !element.isVisible())continue;
+    public void render(RenderableElement root,GuiGraphicsExtractor graphics,int mouseX,int mouseY,float delta){
+        for(RenderableElement element : getOrderedElements(root)){
+            if(!element.isActiveInTree() || !element.isVisibleInTree()) continue;
             graphics.pose().pushMatrix();
             graphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
             element.render(graphics,mouseX,mouseY,delta);
@@ -39,9 +51,12 @@ public class RenderOrderManager {
         }
     }
 
-    public RenderableElement getElementBoundedBy(int x,int y){
-        for(RenderableElement element: elements){
-            if(element.isActive() && element.isVisible() && element.isPointBounded(x,y)) return element;
+    /**
+     * @return the topmost element at this point, or null
+     */
+    public RenderableElement getElementBoundedBy(RenderableElement root,int x,int y){
+        for(RenderableElement element : getOrderedElements(root).reversed()){
+            if(element.isPointBounded(x,y) && element.isActiveInTree() && element.isVisibleInTree()) return element;
         }
         return null;
     }

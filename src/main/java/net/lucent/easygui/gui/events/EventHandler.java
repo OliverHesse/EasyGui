@@ -15,6 +15,7 @@ public class EventHandler {
         List<RenderableElement> capturePath = EventHelper.createEventPath(event.getTarget());
         event.setEventPhase(EventPhase.CAPTURE);
         for(RenderableElement element : capturePath){
+            if(element == event.getTarget()) break; //handled by the AT_TARGET phase
             event.setCurrentElement(element);
             //run event code
             for(IEasyEventListener listener : event.getCurrentElement().getCaptureListeners(event.getEvent())){
@@ -28,6 +29,7 @@ public class EventHandler {
         if(event.isCanceled()) return;
 
         RenderableElement currentElement = event.getTarget();
+        event.setCurrentElement(currentElement);
         event.setEventPhase(EventPhase.AT_TARGET);
         for(IEasyEventListener listener : currentElement.getCaptureListeners(event.getEvent())){
             listener.run(event);
@@ -37,6 +39,7 @@ public class EventHandler {
             listener.run(event);
             event.listenerRun();
         }
+        if(event.isCanceled()) return;
 
         currentElement = currentElement.getParent();
 
@@ -74,5 +77,6 @@ public class EventHandler {
                 event.listenerRun();
             }
         }
+        frame.eventRun(event);
     }
 }

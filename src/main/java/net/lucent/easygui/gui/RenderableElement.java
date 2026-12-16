@@ -1,25 +1,21 @@
 package net.lucent.easygui.gui;
 
 import net.lucent.easygui.gui.events.EasyEvents;
+import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.EventPhase;
+import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.frame.UIFrame;
-import net.lucent.easygui.gui.layout.v2.PositioningContext;
-import net.lucent.easygui.gui.layout.v2.PositioningRule;
-import net.lucent.easygui.gui.layout.v2.Transform;
+import net.lucent.easygui.gui.layout.v2.TransformChange;
+import net.lucent.easygui.gui.layout.v2.Transformable;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.joml.*;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 
-public class RenderableElement {
-
-
-
-    private Transform transform;
+public class RenderableElement extends Transformable {
 
     private RenderableElement parent;
     private UIFrame uiFrame;
@@ -43,51 +39,50 @@ public class RenderableElement {
 
     public RenderableElement(UIFrame frame){
         this.uiFrame = frame;
-        transform  = new Transform(this, PositioningContext.ABSOLUTE, PositioningRule.START,PositioningRule.START);
-        addEventListener(EasyEvents.FRAME_DIMENSIONS_CHANGE_EVENT,(easyEvent)->{
-            transform.build();
-        });
+        rebuildTransforms();
     }
     public RenderableElement(UIFrame frame,int x, int y){
         this(frame);
-        transform.blockBuild();
-        transform.setX(x);
-        transform.setY(y);
-        transform.build();
+        setPosition(x,y);
     }
 
-    //================ SHAPE =================//TODO move methods over to transform
-
-
+    //================ SHAPE =================
 
     public boolean isPointBounded(GuiGraphicsExtractor guiGraphics,int x,int y){
         if(!guiGraphics.containsPointInScissor((int) x, (int) y)) return false;
         return isPointBounded(x,y);
     }
     public boolean isPointBounded(int x,int y){
-
-        Vector2i p1 = getTransform().globalPosition();
-
-        Vector2i p2 = getTransform().globalCorner();
-
-        Vector2i mouse = new Vector2i(x,y);
-        return mouse.x > p1.x && mouse.y > p1.y && mouse.x < p2.x && mouse.y < p2.y;
+        return getTransform().containsGlobalPoint(x,y);
     }
 
 
     //================= GETTERS =======================
 
-    public Transform getTransform(){return this.transform;}
-
-
+    @Override
     public RenderableElement getParent() {
         return parent;
     }
+    @Override
     public UIFrame getUiFrame(){
         return uiFrame;
     }
     public boolean isActive(){return this.active;}
     public boolean isVisible(){return this.visible;}
+
+    //an element is also hidden/inactive when any of its parents are
+    public boolean isActiveInTree(){
+        for(RenderableElement element = this;element != null;element = element.getParent()){
+            if(!element.isActive()) return false;
+        }
+        return true;
+    }
+    public boolean isVisibleInTree(){
+        for(RenderableElement element = this;element != null;element = element.getParent()){
+            if(!element.isVisible()) return false;
+        }
+        return true;
+    }
 
 
 
@@ -108,8 +103,12 @@ public class RenderableElement {
     //================= SETTERS =======================
     public void setParent(RenderableElement parent){
         this.parent = parent;
+        rebuildTransforms();
     }
-    public void setUiFrame(UIFrame frame){this.uiFrame=frame;}
+    public void setUiFrame(UIFrame frame){
+        this.uiFrame=frame;
+        rebuildTransforms();
+    }
     public void setActive(boolean active){this.active = active;}
     public void setVisible(boolean visible){this.visible =visible;}
 
@@ -143,6 +142,10 @@ public class RenderableElement {
         getClasses().add(classId);
     }
 
+    public void setFocusable(boolean focusable){
+        this.canBeFocused = focusable;
+        if(!focusable) setFocused(false);
+    }
     public void setFocused(boolean focus){
         getUiFrame().trySetFocus(this,focus);
     }
@@ -165,6 +168,18 @@ public class RenderableElement {
 
 
     //====================== EVENTS ============================
+
+    //only run for the element that was changed, not for its children
+    @Override
+    protected void onTransformChanged(Set<TransformChange> changes){
+        if(changes.contains(TransformChange.POSITION)){
+            EventHandler.runEvent(new EasyEvent(this,EasyEvents.CHILD_POSITION_TRANSFORM_CHANGED_EVENT));
+            EventHandler.runForAllChildren(new EasyEvent(this,EasyEvents.ELEMENT_POSITION_TRANSFORM_CHANGED_EVENT),getUiFrame());
+        }
+        EventHandler.runEvent(new EasyEvent(this,EasyEvents.CHILD_TRANSFORM_CHANGED_EVENT));
+        EventHandler.runForAllChildren(new EasyEvent(this,EasyEvents.ELEMENT_TRANSFORM_CHANGED_EVENT),getUiFrame());
+    }
+
     public void addEventListener(String event, IEasyEventListener eventListener, EventPhase phase){
         if(phase == EventPhase.CAPTURE){
             captureListeners.computeIfAbsent(event,key -> new ArrayList<>()).addFirst(eventListener);
@@ -188,30 +203,75 @@ public class RenderableElement {
         return !children.isEmpty() || !childAdditionBuffer.isEmpty();
     }
 
+    /**
+     * the child is added at the start of the next frame tick. If it already has a parent it is moved over
+     */
     public void addChild(RenderableElement element){
+        RenderableElement oldParent = element.getParent();
+        if(oldParent == this){
+            childRemovalBuffer.remove(element);
+            if(children.contains(element) || childAdditionBuffer.contains(element)) return;
+        }else if(oldParent != null
+                && !oldParent.childAdditionBuffer.remove(element)
+                && !oldParent.childRemovalBuffer.contains(element)){
+            oldParent.childRemovalBuffer.add(element);
+        }
         element.setParent(this);
         childAdditionBuffer.add(element);
     }
     public void clearChildAdditionBuffer(){
-        children.addAll(childAdditionBuffer);
+        if(childAdditionBuffer.isEmpty()) return;
+        //listeners might add more children
+        List<RenderableElement> added = new ArrayList<>(childAdditionBuffer);
         childAdditionBuffer.clear();
+        children.addAll(added);
+        getUiFrame().markRenderOrderDirty();
+        for(RenderableElement element : added){
+            getUiFrame().onElementAdded(element);
+            EventHandler.runForAllChildren(
+                    new EasyEvent(element, EasyEvents.ELEMENT_ADDED_EVENT),
+                    getUiFrame()
+            );
+        }
     }
     public int getChildIndex(RenderableElement element){
         return children.indexOf(element);
     }
     public void clearChildRemovalBuffer(){
-        for(RenderableElement element : childRemovalBuffer){
-            element.onRemoved();
-            element.removeChildren();
-            children.remove(element);
-        }
+        if(childRemovalBuffer.isEmpty()) return;
+        List<RenderableElement> removed = new ArrayList<>(childRemovalBuffer);
         childRemovalBuffer.clear();
+        children.removeAll(removed);
+        getUiFrame().markRenderOrderDirty();
+        for(RenderableElement element : removed){
+            if(element.getParent() != this) continue; //moved to a different parent, not removed
+            getUiFrame().onElementRemoved(element);
+            element.setParent(null);
+            EventHandler.runForAllChildren(
+                    new EasyEvent(element, EasyEvents.ELEMENT_REMOVED_EVENT),
+                    getUiFrame()
+            );
+        }
     }
 
+    /**
+     * the child, and everything in it, is removed at the start of the next frame tick
+     */
+    public void removeChild(RenderableElement element){
+        if(element.getParent() != this) return;
+        if(childAdditionBuffer.remove(element)){
+            //was never part of the frame
+            getUiFrame().onElementRemoved(element);
+            element.setParent(null);
+        }else if(children.contains(element) && !childRemovalBuffer.contains(element)){
+            childRemovalBuffer.add(element);
+        }
+    }
     public void removeChildren(){
-        childRemovalBuffer.addAll(children);
+        for(RenderableElement child : getChildren()) removeChild(child);
     }
 
+    @Override
     public List<RenderableElement> getChildren(){
         ArrayList<RenderableElement> arrayList = new ArrayList<>();
         arrayList.addAll(children);

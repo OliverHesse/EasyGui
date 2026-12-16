@@ -28,6 +28,7 @@ public class EasyScreen extends Screen implements IEasyScreen{
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         getUIFrame().run(graphics,mouseX,mouseY,a);
         super.extractRenderState(graphics,mouseX,mouseY,a);
+        getUIFrame().renderDeferredTooltip(graphics);
 
     }
 

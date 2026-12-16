@@ -36,6 +36,10 @@ public class EasyLabel extends RenderableElement {
     private boolean fitWidth = true;
     private boolean fitHeight = true;
 
+    //size to use when not fitting to the text
+    private int fixedWidth;
+    private int fixedHeight;
+
     private int maxHeight;
     private boolean useMaxHeight = false;
     private int maxWidth;
@@ -43,17 +47,15 @@ public class EasyLabel extends RenderableElement {
 
     private boolean scaleToFit = false;
 
-    private Component text;
+    private Component text = Component.empty();
 
     private Font font = Minecraft.getInstance().font;
 
     private int color = 0xFF000000;
     public EasyLabel(UIFrame frame) {
         super(frame);
-        setShouldCull(true);
-
+        updateScale();
     }
-
 
 
     public int getTextX(FormattedCharSequence charSequence){
@@ -77,7 +79,33 @@ public class EasyLabel extends RenderableElement {
 
     public boolean isScaleToFit(){return scaleToFit;}
     public void setScaleToFit(boolean state){scaleToFit=state;}
+    /**
+     * recalculates the text scale and the size of the label.
+     * must be called whenever anything that affects the size of the text changes
+     */
     public void updateScale(){
+        if(font == null) return; //too early, will be run once the font is set
+        batchTransform(()->{
+            updateLayout();
+            updateTextScale();
+            updateLayout();
+        });
+    }
+    private void updateLayout(){
+        int width = fitWidth ? getTextWidth() : fixedWidth;
+        if(useMaxWidth) width = Math.min(width,maxWidth);
+        int height = fitHeight ? font.split(text,(int)(width/textScale)).size()*getLineHeight() : fixedHeight;
+        if(useMaxHeight) height = Math.min(height,maxHeight);
+        applyShape(width,height);
+    }
+    private int getTextWidth(){
+        int width = 0;
+        for(FormattedCharSequence line : font.split(text,Integer.MAX_VALUE)){
+            width = Math.max(width,getWidth(line));
+        }
+        return width;
+    }
+    private void updateTextScale(){
         if(!isScaleToFit())return;
         Collection<FormattedCharSequence> lines = font.split(text,Integer.MAX_VALUE);
         int maxWidth = 0;
@@ -102,6 +130,7 @@ public class EasyLabel extends RenderableElement {
 
     public void setFont(Font font){
         this.font = font;
+        updateScale();
     }
     public Font getFont(){
         return this.font;
@@ -117,8 +146,8 @@ public class EasyLabel extends RenderableElement {
     }
 
     @Override
-    public void renderTick(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderTick(guiGraphics, mouseX, mouseY, partialTick);
+    public void tick(int mouseX, int mouseY, float partialTick) {
+        super.tick(mouseX, mouseY, partialTick);
         if(getFont() == null) setFont(Minecraft.getInstance().font);
     }
 
@@ -141,36 +170,6 @@ public class EasyLabel extends RenderableElement {
     }
 
     //======================== GETTERS ===========================
-    @Override
-    public int getHeight() {
-        int newHeight = 0;
-        if(fitHeight){
-            newHeight= getLines().size()*getLineHeight();
-        }else newHeight =  super.getHeight();
-        if(useMaxHeight){
-            return Math.min(newHeight,maxHeight);
-        }
-        return newHeight;
-    }
-
-    /**
-     *
-     * @return the dimensions of the container around the text
-     */
-    @Override
-    public int getWidth() {
-        int newWidth = 0;
-        if(fitWidth){
-            for(FormattedCharSequence sequence : font.split(text,Integer.MAX_VALUE)){
-                if(font.width(sequence)*textScale > newWidth) newWidth = getWidth(sequence);
-            }
-        } else newWidth = super.getWidth();
-        if(useMaxWidth){
-            return Math.min(newWidth,maxWidth);
-        }
-        return newWidth;
-    }
-
     public int getLineHeight(){
         return (int) (font.lineHeight*textScale);
     }
@@ -188,41 +187,55 @@ public class EasyLabel extends RenderableElement {
 
     @Override
     public void setHeight(int height) {
-        super.setHeight(height);
+        fixedHeight = height;
         fitHeight = false;
         updateScale();
     }
 
     @Override
     public void setWidth(int width) {
-        super.setWidth(width);
+        fixedWidth = width;
         fitWidth = false;
+        updateScale();
+    }
+
+    @Override
+    public void setShape(int width, int height) {
+        fixedWidth = width;
+        fixedHeight = height;
+        fitWidth = false;
+        fitHeight = false;
         updateScale();
     }
 
     public void setMaxHeight(int maxHeight) {
         this.maxHeight = maxHeight;
         useMaxHeight = true;
+        updateScale();
     }
 
     public void setMaxWidth(int maxWidth) {
         this.maxWidth = maxWidth;
         useMaxWidth = true;
+        updateScale();
     }
 
     public void setUseMaxHeight(boolean use){
         useMaxHeight=use;
+        updateScale();
     }
     public void setUseMaxWidth(boolean use){
         useMaxWidth=use;
+        updateScale();
     }
 
     public void setFitWidth(boolean fit){
         this.fitWidth = fit;
-
+        updateScale();
     }
     public void setFitHeight(boolean fit){
         this.fitHeight =fit;
+        updateScale();
     }
     public void setTextScale(float scale) {
         this.textScale = scale;

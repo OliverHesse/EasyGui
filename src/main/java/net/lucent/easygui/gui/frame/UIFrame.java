@@ -1,33 +1,43 @@
 package net.lucent.easygui.gui.frame;
 
 import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.elements.EasyTooltip;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.EventHandler;
+import net.lucent.easygui.gui.events.EventHelper;
 import net.lucent.easygui.gui.events.type.EasyKeyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
 import net.minecraft.client.Minecraft;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.ClientHooks;
 import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
+import org.joml.Vector2f;
+import org.joml.Vector2i;
+import org.joml.Vector2ic;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class UIFrame {
     private boolean pauseGame;
 
     private RenderableElement root;
-    private EasyTooltip tooltip;
+
+    private record DeferredTooltip(Matrix3x2f pose, Consumer<GuiGraphicsExtractor> tooltip){}
+    private DeferredTooltip deferredTooltip;
 
     private final RenderOrderManager renderOrderManager = new RenderOrderManager();
 
@@ -60,6 +70,8 @@ public class UIFrame {
     }
 
     public void updateDimensions(Minecraft minecraft){
+        //rebuild everything first so listeners see the new layout
+        if(root != null) root.rebuildTransforms();
         EventHandler.runForAllChildren(new EasyEvent(null,EasyEvents.FRAME_DIMENSIONS_CHANGE_EVENT),this);
 
     }
@@ -80,8 +92,11 @@ public class UIFrame {
     }
 
     public void setId(String id,RenderableElement element){
-        if(idMap.containsKey(id)) idMap.get(id).setId(null);
-        idMap.remove(element.getId());
+        idMap.remove(element.getId(),element);
+        if(id == null) return;
+        //only one element can have an id, the newest one gets it
+        RenderableElement oldElement = idMap.get(id);
+        if(oldElement != null) oldElement.setId(null);
         idMap.put(id,element);
     }
     public void addClass(String classId, RenderableElement element){
@@ -95,7 +110,7 @@ public class UIFrame {
     //TODO add focus enter and focus leave events
     public void trySetFocus(RenderableElement element,boolean focus){
         if(element == focusedElement && !focus){
-            element = null;
+            focusedElement = null;
             return;
         }
         if(element == focusedElement || !focus) return;
@@ -112,23 +127,19 @@ public class UIFrame {
         this.carriedItemSlot = id;
     }
     public void setRoot(RenderableElement element) {
-        if(root != null){
-            removeElementFromIdAndClasses(getRoot());
-        }
+        if(element == root) return;
+        if(root != null) onElementRemoved(root);
         root = element;
+        markRenderOrderDirty();
+        if(root == null) return;
+        onElementAdded(root);
+        root.rebuildTransforms();
     }
     public void setPauseGame(boolean pause){this.pauseGame = pause;}
-    public void setTooltip(EasyTooltip tooltip){this.tooltip = tooltip;}
-    public void createTooltipAtPosWithScale(int x,int y,float scale){
-        tooltip.getTransform().setScale(scale);
-        tooltip.getTransform().setX(x);
-        tooltip.getTransform().setY(y);
-    }
     public void setShouldRenderLabels(boolean state){shouldRenderLabels = state;}
     //======================= GETTERS =======================
 
     public RenderableElement getRoot(){return root;}
-    public EasyTooltip getTooltip(){return tooltip;}
     public boolean isUsingMinecraftScale(){return this.useMinecraftScale;}
     public boolean shouldPauseGame(){return this.pauseGame;}
     public boolean shouldRenderLabels(){return shouldRenderLabels;}
@@ -159,12 +170,13 @@ public class UIFrame {
     }
 
     //========================= RUNTIME ==========================
+    public void eventRun(EasyEvent event){
+        //TODO
+    }
+
     private final List<RenderableElement> toRun = new ArrayList<>();
     public void run(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick){
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().mul(getBaseTransform());
-
-        highestPriorityHoveredElement = renderOrderManager.getElementBoundedBy(mouseX,mouseY);
+        highestPriorityHoveredElement = renderOrderManager.getElementBoundedBy(root,mouseX,mouseY);
 
 
         if(root != null) {
@@ -172,24 +184,16 @@ public class UIFrame {
             toRun.add(root);
             while(!toRun.isEmpty()){
                 RenderableElement currentElement = toRun.removeFirst();
+
+                currentElement.clearChildAdditionBuffer();
+                currentElement.clearChildRemovalBuffer();
                 toRun.addAll(currentElement.getRenderableChildren());
-                currentElement.tick(mouseX,mouseY,partialTick);
+
+                if(currentElement.isActiveInTree()) currentElement.tick(mouseX,mouseY,partialTick);
             }
         }
-        renderOrderManager.render(guiGraphics,mouseX,mouseY,partialTick);
-
-
-        guiGraphics.pose().popMatrix();
-        //TODO run tooltip
-        if(tooltip == null) return;
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().translate(0,0);
-        tooltip.getTransform().setX(mouseX);
-        tooltip.getTransform().setY(mouseY);
-        if(tooltip.isActive()) tooltip.tick(mouseX,mouseY,partialTick);
-        if(tooltip.isActive() && tooltip.isVisible())tooltip.render(guiGraphics,mouseX,mouseY,partialTick);
-        guiGraphics.pose().popMatrix();
-        tooltip = null;
+        //the base transform is already part of every global transform, so it is not applied here
+        renderOrderManager.render(root,guiGraphics,mouseX,mouseY,partialTick);
     }
 
     /**
@@ -203,73 +207,138 @@ public class UIFrame {
         return true;
     }
 
-    //todo
-    public boolean renderItemTooltip(GuiGraphicsExtractor guiGraphics, AbstractContainerScreen<?> screen, int x, int y){
-        if (screen.getMenu().getCarried().isEmpty() && screen.hoveredSlot != null && screen.hoveredSlot.hasItem()) {
-
-            guiGraphics.pose().pushMatrix();
-            if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
-                RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
-                guiGraphics.pose().mul(element.getTransform().getTransformMatrix());
-
-                if(!element.isVisible() || !element.isActive()){
-                    guiGraphics.pose().popMatrix();
-                    return true;
-                }
-            }
-
-            ItemStack itemstack = screen.hoveredSlot.getItem();
-            guiGraphics.setTooltipForNextFrame(screen.getFont(), screen.getTooltipFromContainerItem(itemstack), itemstack.getTooltipImage(), itemstack, x, y, (Identifier)itemstack.get(DataComponents.TOOLTIP_STYLE));
-            guiGraphics.pose().popMatrix();
-            return true;
-
-
-        }
-        return false;
+    /**
+     * Draws a tooltip on top of everything else at the end of this frame. If called several times only the last one is drawn.
+     * Unlike the version in GuiGraphicsExtractor this keeps the pose.
+     * @param pose applied before the tooltip is drawn. It is copied, so it can be graphics.pose()
+     * @param tooltip draws the tooltip, e.g. g -> g.tooltip(...). Do not use g.setTooltipForNextFrame here,
+     *                minecraft would draw that one later without the pose
+     */
+    public void setTooltipForNextFrame(Matrix3x2fc pose, Consumer<GuiGraphicsExtractor> tooltip){
+        deferredTooltip = new DeferredTooltip(new Matrix3x2f(pose),tooltip);
     }
+
+    /**
+     * must be called by whatever is showing this frame, after everything else is drawn
+     */
+    public void renderDeferredTooltip(GuiGraphicsExtractor guiGraphics){
+        if(deferredTooltip == null) return;
+        DeferredTooltip current = deferredTooltip;
+        deferredTooltip = null;
+
+        guiGraphics.nextStratum();
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().mul(current.pose());
+        current.tooltip().accept(guiGraphics);
+        guiGraphics.pose().popMatrix();
+    }
+
+    /**
+     * shows the tooltip of the hovered item at its normal position, but with the same scale as the item
+     * @return false = there is nothing to show a tooltip for
+     */
+    public boolean renderItemTooltip(GuiGraphicsExtractor guiGraphics, AbstractContainerScreen<?> screen, int x, int y){
+        if(screen.hoveredSlot == null || !screen.hoveredSlot.hasItem()) return false;
+        ItemStack itemstack = screen.hoveredSlot.getItem();
+        if(!screen.getMenu().getCarried().isEmpty() && !showsTooltipWhileCarrying(itemstack)) return false;
+
+        RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
+        if(element != null && (!element.isVisibleInTree() || !element.isActiveInTree())) return true;
+
+        //only the scale, the rest of the transform would move the tooltip away from the mouse
+        Vector2f scale = element == null ? new Vector2f(1,1) : element.getTransform().getGlobalScale();
+        //the screen size is scaled too, so long lines are wrapped based on the space there really is
+        List<ClientTooltipComponent> lines = ClientHooks.gatherTooltipComponents(
+                itemstack,screen.getTooltipFromContainerItem(itemstack),itemstack.getTooltipImage(),
+                (int)(x/scale.x),(int)(guiGraphics.guiWidth()/scale.x),(int)(guiGraphics.guiHeight()/scale.y),screen.getFont());
+        if(lines.isEmpty()) return true;
+
+        //finds the normal position using the size on screen, then undoes the scale that is applied by the pose
+        ClientTooltipPositioner positioner = (screenWidth,screenHeight,mouseX,mouseY,width,height)->{
+            Vector2ic position = DefaultTooltipPositioner.INSTANCE.positionTooltip(screenWidth,screenHeight,mouseX,mouseY,
+                    (int) Math.ceil(width*scale.x),(int) Math.ceil(height*scale.y));
+            return new Vector2i(Math.round(position.x()/scale.x),Math.round(position.y()/scale.y));
+        };
+        setTooltipForNextFrame(
+                new Matrix3x2f().scale(scale.x,scale.y),
+                graphics -> graphics.tooltip(screen.getFont(),lines,x,y,positioner,itemstack.get(DataComponents.TOOLTIP_STYLE),itemstack)
+        );
+        return true;
+    }
+    //same check minecraft uses, e.g true for bundles
+    private static boolean showsTooltipWhileCarrying(ItemStack stack){
+        return stack.getTooltipImage().map(ClientTooltipComponent::create).map(ClientTooltipComponent::showTooltipWithItemInHand).orElse(false);
+    }
+
+    /*
+        these 3 only push a pose if they return true, the caller must then pop it
+     */
     public boolean renderItemSlot(GuiGraphicsExtractor guiGraphics,Slot slot){
-        if(hasRenderableLinkedToSlot(slot.index)){
-            guiGraphics.pose().pushMatrix();
-            RenderableElement element = getSlotLinkedRenderable(slot.index);
-            guiGraphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
+        RenderableElement element = getSlotLinkedRenderable(slot.index);
+        if(element == null || !element.isVisibleInTree() || !element.isActiveInTree()) return false;
 
-            return element.isVisible() && element.isActive();
-        }
-        return false;
-
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
+        return true;
     }
     public boolean renderHoveredItemSlot(GuiGraphicsExtractor guiGraphics,AbstractContainerScreen<?> screen){
-        if(screen.hoveredSlot != null && screen.hoveredSlot.hasItem()){
-            if(hasRenderableLinkedToSlot(screen.hoveredSlot.index)){
-                guiGraphics.pose().pushMatrix();
-                RenderableElement element = getSlotLinkedRenderable(screen.hoveredSlot.index);
-                guiGraphics.pose().mul(element.getTransform().getGlobalTransformMatrix());
-
-                return element.isVisible() && element.isActive();
-            }
-        }
-        return false;
+        return screen.hoveredSlot != null && renderItemSlot(guiGraphics,screen.hoveredSlot);
     }
     public boolean renderFloatingItem(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y, String text){
-        if(carriedItemSlot != null) {
-            guiGraphics.pose().pushMatrix();
-            RenderableElement renderable = getElementById(carriedItemSlot);
-            guiGraphics.pose().mul(renderable.getTransform().getTransformMatrix());
+        RenderableElement element = carriedItemSlot == null ? null : getElementById(carriedItemSlot);
+        if(element == null) return false;
 
-            return true;
-        }
-        return false;
+        //follows the mouse, but keeps the size and rotation of the slot it came from
+        Matrix3x2f itemTransform = new Matrix3x2f(element.getTransform().getGlobalTransformMatrix()).setTranslation(0,0);
+        //x and y only center a normal 16x16 item, so move it by how far the transform moved its center
+        Vector2f center = itemTransform.transformPosition(new Vector2f(8,8));
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(x+8-center.x,y+8-center.y);
+        guiGraphics.pose().mul(itemTransform);
+        return true;
     }
     public Boolean isHoveringSlot(Slot slot, double mouseX, double mouseY) {
         if(hasRenderableLinkedToSlot(slot.index)){
-            return getSlotLinkedRenderable(slot.index).isPointBounded((int) mouseX, (int) mouseY);
+            RenderableElement element = getSlotLinkedRenderable(slot.index);
+            return element.isActiveInTree() && element.isVisibleInTree() && element.isPointBounded((int) mouseX, (int) mouseY);
         }
         return null;
     }
 
+    //======================= ELEMENT LIFECYCLE =======================
+
+    public void markRenderOrderDirty(){
+        renderOrderManager.markDirty();
+    }
+
+    /**
+     * makes the element and everything in it available by id and class again, in case it was removed before
+     */
+    public void onElementAdded(RenderableElement addedElement){
+        for(RenderableElement element : EventHelper.getAllElements(addedElement)){
+            if(element.getId() != null) setId(element.getId(),element);
+            for(String classId : element.getClasses()){
+                if(!classMap.containsKey(classId) || !classMap.get(classId).contains(element)) addClass(classId,element);
+            }
+        }
+    }
+
+    /**
+     * cleans up after the element and everything in it
+     */
+    public void onElementRemoved(RenderableElement removedElement){
+        for(RenderableElement element : EventHelper.getAllElements(removedElement)){
+            element.onRemoved();
+            removeElementFromIdAndClasses(element);
+            if(focusedElement == element) focusedElement = null;
+            if(highestPriorityHoveredElement == element) highestPriorityHoveredElement = null;
+        }
+    }
+
+    //the element itself keeps its id and classes, so it can be added again
     public void removeElementFromIdAndClasses(RenderableElement element){
-        idMap.remove(element.getId());
-        element.clearClasses();
+        idMap.remove(element.getId(),element);
+        for(String classId : element.getClasses()) removeClass(classId,element);
     }
     //uses the slot index rather than the slot directly
     public boolean hasRenderableLinkedToSlot(int index){
@@ -330,22 +399,22 @@ public class UIFrame {
     }
 
     public boolean keyPressed(KeyEvent event) {
-        EasyEvent globalEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,event,true);
+        EasyEvent globalEvent = EasyKeyEvent.KeyDownEvent(focusedElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(focusedElement == null) return false;
-        EasyEvent targetedEvent = EasyKeyEvent.KeyDownEvent(highestPriorityHoveredElement,event);
+        EasyEvent targetedEvent = EasyKeyEvent.KeyDownEvent(focusedElement,event);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }
 
 
     public boolean keyReleased(KeyEvent event) {
-        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,event,true);
+        EasyEvent globalEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event,true);
         EventHandler.runForAllChildren(globalEvent,this);
 
         if(focusedElement == null) return false;
-        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(highestPriorityHoveredElement,event);
+        EasyEvent targetedEvent = EasyKeyEvent.KeyUpEvent(focusedElement,event);
         EventHandler.runEvent(targetedEvent);
         return targetedEvent.didRunListener() || globalEvent.didRunListener();
     }

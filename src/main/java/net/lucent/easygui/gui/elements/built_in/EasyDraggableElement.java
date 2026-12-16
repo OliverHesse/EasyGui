@@ -6,7 +6,7 @@ import net.lucent.easygui.gui.frame.UIFrame;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.type.EasyEvent;
 import net.lucent.easygui.gui.events.type.EasyMouseEvent;
-import org.joml.Vector2f;
+import org.joml.Vector2i;
 
 public class EasyDraggableElement extends RenderableElement {
     private boolean pressed = false;
@@ -20,10 +20,10 @@ public class EasyDraggableElement extends RenderableElement {
         addEventListener(EasyEvents.MOUSE_MOVE_EVENT,this::mouseMoveEvent);
         addEventListener(EasyEvents.MOUSE_DRAG_EVENT,this::mouseDragEvent);
         addEventListener(EasyEvents.GLOBAL_MOUSE_DOWN_EVENT,(easyEvent -> {
-            if(easyEvent.getTarget() != this) setZIndex(0);
+            if(easyEvent.getTarget() != this) setLayer(0);
         }));
         addEventListener(EasyEvents.GLOBAL_MOUSE_MOVE_EVENT,(easyEvent -> {
-            if(easyEvent.getTarget() != this) setZIndex(0);
+            if(easyEvent.getTarget() != this) setLayer(0);
         }));
 
     }
@@ -33,10 +33,9 @@ public class EasyDraggableElement extends RenderableElement {
 
         if(isPressed()){
 
-            Vector2f point = globalToLocalPoint((float) (easyMouseEvent.getMouseX()),(float)(easyMouseEvent.getMouseY()));
-
-            getPositioning().setX((int) ((point.x-clickedMouseX)+getPositioning().getX()));
-            getPositioning().setY((int) ((point.y-clickedMouseY)+getPositioning().getY()));
+            //keep the point that was grabbed under the mouse
+            Vector2i point = getTransform().localPoint(easyMouseEvent.getMousePosition());
+            moveBy(point.x-clickedMouseX,point.y-clickedMouseY);
         }
     }
 
@@ -55,16 +54,16 @@ public class EasyDraggableElement extends RenderableElement {
         if(easyMouseEvent.getTarget() != this) return; //make sure this element was pressed
         if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return; // check the correct button was used
         setPressed(true); //start pressing
-        Vector2f point = globalToLocalPoint((float) easyMouseEvent.getMouseX(), (float) easyMouseEvent.getMouseY());
-        clickedMouseX = (int) point.x;
-        clickedMouseY = (int) point.y;
-        if(isHovered()) setZIndex(100);
+        Vector2i point = getTransform().localPoint(easyMouseEvent.getMousePosition());
+        clickedMouseX =  point.x;
+        clickedMouseY =  point.y;
+        if(isHovered()) setLayer(100);
     }
     public void onMouseUp(EasyEvent event){
         if(!(event instanceof EasyMouseEvent easyMouseEvent)) return;//make sure the right event was called (should always be this but double check)
         if(easyMouseEvent.getTarget() != this) return;//make sure mouse was released over this element
         if(easyMouseEvent.getMouseEvent().button() != InputConstants.MOUSE_BUTTON_LEFT) return;// check the correct button was used
-        if(isPressed()) setZIndex(10);
+        if(isPressed()) setLayer(10);
         setPressed(false); //reset
 
     }

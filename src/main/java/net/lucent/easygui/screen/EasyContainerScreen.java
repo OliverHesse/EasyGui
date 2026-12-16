@@ -46,29 +46,25 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
         if(getUIFrame().renderItemSlot(graphics,slot)){
             super.extractSlot(graphics, slot,mouseX,mouseY);
-
+            graphics.pose().popMatrix();
         }
-        graphics.pose().popMatrix();
+
     }
 
     @Override
     public void extractSlotHighlightFront(GuiGraphicsExtractor graphics) {
         if(getUIFrame().renderHoveredItemSlot(graphics,this)){
             super.extractSlotHighlightFront(graphics);
-
-        }
-        graphics.pose().popMatrix();
-        super.extractSlotHighlightFront(graphics);
+            graphics.pose().popMatrix();
+        }else super.extractSlotHighlightFront(graphics);
     }
 
     @Override
     public void extractSlotHighlightBack(GuiGraphicsExtractor graphics) {
         if(getUIFrame().renderHoveredItemSlot(graphics,this)){
             super.extractSlotHighlightBack(graphics);
-
-        }
-        graphics.pose().popMatrix();
-        super.extractSlotHighlightBack(graphics);
+            graphics.pose().popMatrix();
+        }else super.extractSlotHighlightBack(graphics);
     }
 
     @Override
@@ -82,8 +78,9 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     public void extractFloatingItem(GuiGraphicsExtractor graphics, ItemStack carried, int x, int y, @Nullable String itemCount) {
         if(getUIFrame().renderFloatingItem(graphics,carried,x,y,itemCount)){
             super.extractFloatingItem(graphics, carried, 0, 0, itemCount);
+            graphics.pose().popMatrix();
         }
-        graphics.pose().popMatrix();
+
     }
 
 
@@ -91,7 +88,7 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         getUIFrame().run(graphics,mouseX,mouseY,a);
         super.extractRenderState(graphics,mouseX,mouseY,a);
-        getUIFrame().renderItemTooltip(graphics,this,mouseX,mouseY);
+        getUIFrame().renderDeferredTooltip(graphics);
     }
 
 

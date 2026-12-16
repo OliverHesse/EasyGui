@@ -2,7 +2,7 @@ package net.lucent.easygui.gui.elements.built_in;
 
 import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.frame.UIFrame;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
+import net.lucent.easygui.gui.layout.v2.PositioningRule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
@@ -13,12 +13,9 @@ public class HealthBar extends RenderableElement {
 
     public HealthBar(UIFrame frame) {
         super(frame);
-        setWidth(80);
-        setHeight(10);
-        getPositioning().setXPositioningRule(PositioningRules.CENTER);
-        getPositioning().setYPositioningRule(PositioningRules.END);
-        getPositioning().setX(-91);
-        getPositioning().setY(39);
+        setShape(80,10);
+        setPositioningRules(PositioningRule.CENTER,PositioningRule.END,false);
+        setPosition(-91,39);
     }
 
     public double getHealthProgress(){

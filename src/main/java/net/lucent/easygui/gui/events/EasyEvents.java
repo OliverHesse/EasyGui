@@ -3,10 +3,11 @@ package net.lucent.easygui.gui.events;
 
 public class EasyEvents {
 
-    /*TODO
-        add a element position transform changed and element transform changed
-        this is important for stuff like JEI compatibility
-
+    /*
+        The transform changed events are run once per change, with the element that was changed as the target.
+        All children of the target moved with it, but do not get their own event.
+        The position versions are run as well if the position, positioning rules or positioning context changed.
+        They are not run when the frame is resized, use FRAME_DIMENSIONS_CHANGE_EVENT for that
 
         TODO modify EasyEvent to use instances instead, e,g mouseEvent, transofmrEvent etc
         TODO also differentiate between targeted and global events
@@ -26,6 +27,10 @@ public class EasyEvents {
     public static String FRAME_DIMENSIONS_CHANGE_EVENT = "frame_dimension_change_event";
     public static String ELEMENT_POSITION_TRANSFORM_CHANGED_EVENT = "element_position_transform_changed_event";
     public static String ELEMENT_TRANSFORM_CHANGED_EVENT = "element_transform_changed_event";
+
+    public static String ELEMENT_ADDED_EVENT = "element_added_event";
+    public static String ELEMENT_REMOVED_EVENT = "element_removed_event";
+
     public static String GLOBAL_MOUSE_DOWN_EVENT = "global_mouse_down_event";
     public static String GLOBAL_MOUSE_UP_EVENT = "global_mouse_up_event";
     public static String GLOBAL_MOUSE_MOVE_EVENT = "global_mouse_move_event";

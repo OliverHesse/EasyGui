@@ -1,7 +1,5 @@
 package net.lucent.easygui.gui.layout.v2;
 
-import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.layout.positioning.rules.IPositioningRule;
 
 public interface PositioningRule {
     /**
