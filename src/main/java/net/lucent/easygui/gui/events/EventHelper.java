@@ -17,6 +17,19 @@ public class EventHelper {
         }
         return path;
     }
+
+    /**
+     * @return the element itself or its closest ancestor that listens to this event, or null if there is none
+     */
+    public static RenderableElement getClosestListener(RenderableElement element,String event){
+        RenderableElement currentElement = element;
+        while(currentElement != null){
+            if(!currentElement.getCaptureListeners(event).isEmpty() || !currentElement.getBubbleListeners(event).isEmpty()) return currentElement;
+            currentElement = currentElement.getParent();
+        }
+        return null;
+    }
+
     public static List<RenderableElement> getAllElements(RenderableElement startElement){
         if(startElement == null) return List.of();
 
