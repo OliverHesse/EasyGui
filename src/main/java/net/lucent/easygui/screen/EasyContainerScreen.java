@@ -113,6 +113,10 @@ public class EasyContainerScreen<T extends AbstractContainerMenu> extends Abstra
     //also called by minecraft on every resize
     @Override
     protected void init() {
+        super.init();
+        //minecraft adds these to the position of every slot, but the elements already decide where the slots are
+        leftPos = 0;
+        topPos = 0;
         getUIFrame().onWindowResize(Minecraft.getInstance());
     }
 

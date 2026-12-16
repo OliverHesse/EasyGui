@@ -36,6 +36,7 @@ public class EasyScreen extends Screen implements IEasyScreen{
     //also called by minecraft on every resize
     @Override
     protected void init() {
+        super.init();
         getUIFrame().onWindowResize(Minecraft.getInstance());
     }
 
