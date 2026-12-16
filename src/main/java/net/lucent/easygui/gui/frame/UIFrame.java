@@ -184,10 +184,6 @@ public class UIFrame {
     }
 
     //========================= RUNTIME ==========================
-    public void eventRun(EasyEvent event){
-        //TODO
-    }
-
     private final List<RenderableElement> toRun = new ArrayList<>();
     public void run(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick){
         highestPriorityHoveredElement = renderOrderManager.getElementBoundedBy(root,mouseX,mouseY);

@@ -77,6 +77,5 @@ public class EventHandler {
                 event.listenerRun();
             }
         }
-        frame.eventRun(event);
     }
 }
