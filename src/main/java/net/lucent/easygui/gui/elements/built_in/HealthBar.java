@@ -1,8 +1,8 @@
 package net.lucent.easygui.gui.elements.built_in;
 
 import net.lucent.easygui.gui.RenderableElement;
-import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
+import net.lucent.easygui.gui.frame.UIFrame;
+import net.lucent.easygui.gui.layout.PositioningRule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.player.Player;
@@ -13,12 +13,9 @@ public class HealthBar extends RenderableElement {
 
     public HealthBar(UIFrame frame) {
         super(frame);
-        setWidth(80);
-        setHeight(10);
-        getPositioning().setXPositioningRule(PositioningRules.CENTER);
-        getPositioning().setYPositioningRule(PositioningRules.END);
-        getPositioning().setX(-91);
-        getPositioning().setY(39);
+        setShape(80,10);
+        setPositioningRules(PositioningRule.CENTER,PositioningRule.END,false);
+        setPosition(-91,39);
     }
 
     public double getHealthProgress(){
@@ -29,10 +26,9 @@ public class HealthBar extends RenderableElement {
 
     @Override
     public void render(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        //ensures it is only visible in survival when hideGUI is not enabled
-        if(Minecraft.getInstance().options.hideGui ||
-                (Minecraft.getInstance().gameMode != null &&
-                        !Minecraft.getInstance().gameMode.canHurtPlayer())) return;
+        //ensures it is only visible in survival
+        if(Minecraft.getInstance().gameMode != null &&
+                !Minecraft.getInstance().gameMode.canHurtPlayer()) return;
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         //makes sure the rest of the GUI renders properly,if you want exact values check mc source code
         Minecraft.getInstance().gui.leftHeight += 10;

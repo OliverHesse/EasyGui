@@ -1,8 +1,6 @@
 package net.lucent.easygui.screen;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.lucent.easygui.gui.UIFrame;
-import org.joml.Matrix4f;
+import net.lucent.easygui.gui.frame.UIFrame;
 
 public interface IEasyScreen {
 

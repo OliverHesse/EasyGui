@@ -1,31 +1,23 @@
 package net.lucent.easygui.gui;
 
 import net.lucent.easygui.gui.events.EasyEvents;
+import net.lucent.easygui.gui.events.EventHandler;
 import net.lucent.easygui.gui.events.EventPhase;
-import net.lucent.easygui.gui.layout.positioning.Positioning;
-import net.lucent.easygui.gui.layout.positioning.context.PositioningContexts;
-import net.lucent.easygui.gui.layout.positioning.rules.PositioningRules;
-import net.lucent.easygui.gui.layout.transform.Transform;
+import net.lucent.easygui.gui.events.type.EasyEvent;
+import net.lucent.easygui.gui.frame.UIFrame;
+import net.lucent.easygui.gui.layout.CullRegion;
+import net.lucent.easygui.gui.layout.TransformChange;
+import net.lucent.easygui.gui.layout.Transformable;
 import net.lucent.easygui.gui.listeners.IEasyEventListener;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.world.phys.Vec2;
-import org.joml.Matrix3x2f;
-import org.joml.Matrix4f;
-import org.joml.Vector2f;
-import org.joml.Vector3f;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 
-public class RenderableElement {
+public class RenderableElement extends Transformable {
 
-
-
-    private Positioning positioning;
-    private Transform transform;
     private RenderableElement parent;
     private UIFrame uiFrame;
 
@@ -35,15 +27,11 @@ public class RenderableElement {
     private final HashMap<String, List<IEasyEventListener>> bubbleListeners = new HashMap<>();
     private final HashMap<String, List<IEasyEventListener>> captureListeners = new HashMap<>();
 
-    private int width;
-    private int height;
 
     private boolean active = true;
     private boolean visible  =true;
 
-    private boolean cull = false;
 
-    private int zIndex;
     private final List<RenderableElement> children = new ArrayList<>();
     private final List<RenderableElement> childAdditionBuffer = new ArrayList<>();
     private final List<RenderableElement> childRemovalBuffer = new ArrayList<>();
@@ -52,150 +40,72 @@ public class RenderableElement {
 
     public RenderableElement(UIFrame frame){
         this.uiFrame = frame;
-        positioning =  new Positioning(PositioningContexts.ABSOLUTE, PositioningRules.START,this);
-        transform  = new Transform(this);
-        addEventListener(EasyEvents.FRAME_DIMENSIONS_CHANGE_EVENT,(easyEvent)->{
-
-            positioning.updatePositionMatrix();
-        });
+        rebuildTransforms();
     }
     public RenderableElement(UIFrame frame,int x, int y){
         this(frame);
-        positioning.setX(x);
-        positioning.setY(y);
+        setPosition(x,y);
     }
 
     //================ SHAPE =================
-    public int getWidth(){
-        return width;
-    }
-    public void setWidth(int width){
-        this.width = width;
-    }
-    public int getHeight(){
-        return height;
-    }
-    public void setHeight(int height){
-        this.height = height;
-    }
 
-    public Vector2f getGlobalPoint(){
-
-        return getCompletePositioningMatrix().transformPosition(new Vector2f());
-    }
-    //the point x+width,y+height;
-    public Vector2f getGlobalCornerPoint(){
-        Matrix3x2f finalTransformation = new Matrix3x2f();
-        getCompletePositioningMatrix().translate(getWidth(),getHeight(),finalTransformation);
-        return finalTransformation.mul(getTransformMatrix()).transformPosition(new Vector2f());
-    }
-    public boolean isPointBounded(GuiGraphicsExtractor guiGraphics,double x,double y){
+    public boolean isPointBounded(GuiGraphicsExtractor guiGraphics,int x,int y){
         if(!guiGraphics.containsPointInScissor((int) x, (int) y)) return false;
         return isPointBounded(x,y);
     }
-    public boolean isPointBounded(double x,double y){
-
-        Vector2f p1 = getGlobalPoint();
-
-        Vector2f p2 = getGlobalCornerPoint();
-
-        Vector2f mousePos = new Vector2f((float) x,(float)y);
-        return mousePos.x > p1.x && mousePos.y > p1.y && mousePos.x < p2.x && mousePos.y < p2.y;
+    /**
+     * @return true if the point is on a part of this element that is not culled
+     */
+    public boolean isPointBounded(int x,int y){
+        CullRegion region = getTransform().getCullRegion();
+        return isPointBoundedByShape(x,y) && (region == null || region.contains(x,y));
     }
-
-    public boolean isFullyCulled(GuiGraphicsExtractor guiGraphics){
-        return false;
-        /*TODO fix
-        Vec2 point1 = getGlobalPoint();
-        Vec2 point2 = getGlobalCornerPoint();
-
-        ScreenRectangle rectangle =  guiGraphics.scissorStack.stack.peek();
-        boolean corner1 = guiGraphics.containsPointInScissor((int) point1.x, (int) point1.y);
-        boolean corner2 = guiGraphics.containsPointInScissor((int) point1.x, (int) point2.y);
-        boolean corner3 = guiGraphics.containsPointInScissor((int) point2.x, (int) point2.y);
-        boolean corner4 = guiGraphics.containsPointInScissor((int) point2.x, (int) point1.y);
-        boolean allCornersNotVisible = !corner1 && !corner2 && !corner3 && !corner4;
-
-        if(!allCornersNotVisible) return false;
-
-        if(rectangle == null) return false;
-        return !(
-                (point1.x < rectangle.left() && point2.x > rectangle.right()) &&2
-                        (point1.y < rectangle.top() && point2.y > rectangle.bottom())
-                );
-
-
-         */
-
-
-    }
-    //================= TRANSFORMATION MATRICES ===================
-    public  Positioning getPositioning(){return positioning;}
-    public Transform getTransform(){return this.transform;}
-
-    //returns total transform including scale and rotation
-    public Matrix3x2f getTransformMatrix(){
-        return transform.getTransformMatrix();
-    }
-    //returns only positioning transform
-    public Matrix3x2f getPositioningMatrix(){
-        return positioning.getPositionMatrix();
-    }
-    public Matrix3x2f getCompletePositioningMatrix(){return positioning.getCompletePositionMatrix();}
 
     /**
-     *
-     * @param positioning new Positioning
-     * @param transferCoordinates transfer old coordinates into new one
+     * Ignores culling. Override this one for elements that are not rectangular
      */
-    public void setPositioning(Positioning positioning,boolean transferCoordinates){
-        positioning.setElement(this);
-        if(transferCoordinates){
-            positioning.setFromRawX(this.positioning.getRawX());
-            positioning.setFromRawY(this.positioning.getRawY());
-        }
-        this.positioning = positioning;
-
-    }
-    public void setTransform(Transform transform){
-        transform.setElement(this);
-        this.transform = transform;
+    public boolean isPointBoundedByShape(int x,int y){
+        return getTransform().containsGlobalPoint(x,y);
     }
 
-    public Matrix3x2f globalToLocalMatrix(){
-        Matrix3x2f transformMatrix = new Matrix3x2f();
-        getCompletePositioningMatrix().mul(getTransformMatrix(),transformMatrix);
-        return  transformMatrix.invert();
-    }
-    public Vector2f globalToLocalPositionPoint(float mouseX, float mouseY){
-        return  new Matrix3x2f(getCompletePositioningMatrix()).invert().transformPosition(new Vector2f(mouseX,mouseY));
-    }
-    public Vector2f globalToLocalPoint(float mouseX, float mouseY){
-        Matrix3x2f transform = new Matrix3x2f(getCompletePositioningMatrix()).mul(getTransformMatrix()).invert();
-        return transform.transformPosition(new Vector2f(mouseX,mouseY));
-    }
 
     //================= GETTERS =======================
+
+    @Override
     public RenderableElement getParent() {
         return parent;
     }
+    @Override
     public UIFrame getUiFrame(){
         return uiFrame;
     }
     public boolean isActive(){return this.active;}
-    public boolean isVisible(){return this.visible;}
+    /** @return false if it was hidden, or if it is fully culled */
+    public boolean isVisible(){return isMarkedVisible() && !isFullyCulled();}
+    /** @return what was set by setVisible, even if the element is culled */
+    public boolean isMarkedVisible(){return this.visible;}
+    public boolean isFullyCulled(){return getTransform().isFullyCulled();}
 
-    public int getTotalZIndex(){
-        RenderableElement element = getParent();
-        int finalV = getZIndex();
-        while (element != null){
-            finalV += element.getZIndex();
-            element = element.getParent();
+    //an element is also hidden/inactive when any of its parents are
+    public boolean isActiveInTree(){
+        for(RenderableElement element = this;element != null;element = element.getParent()){
+            if(!element.isActive()) return false;
         }
-        return finalV;
+        return true;
+    }
+    //a culled parent does not hide its children, since they can be somewhere else
+    public boolean isVisibleInTree(){
+        return isVisible() && isMarkedVisibleInTree();
+    }
+    /** @return same as isVisibleInTree, but ignores culling */
+    public boolean isMarkedVisibleInTree(){
+        for(RenderableElement element = this;element != null;element = element.getParent()){
+            if(!element.isMarkedVisible()) return false;
+        }
+        return true;
     }
 
-    public int getZIndex(){return this.zIndex;}
+
 
     public String getId() {
         return id;
@@ -210,18 +120,19 @@ public class RenderableElement {
     public boolean isFocused(){
         return isFocusable() && getUiFrame().getFocusedElement() == this;
     }
-    public boolean shouldCull(){
-        return cull;
-    }
+
     //================= SETTERS =======================
     public void setParent(RenderableElement parent){
         this.parent = parent;
+        rebuildTransforms();
     }
-    public void setUiFrame(UIFrame frame){this.uiFrame=frame;}
+    public void setUiFrame(UIFrame frame){
+        this.uiFrame=frame;
+        rebuildTransforms();
+    }
     public void setActive(boolean active){this.active = active;}
     public void setVisible(boolean visible){this.visible =visible;}
 
-    public void setZIndex(int zIndex){this.zIndex = zIndex;}
 
     public void clearClasses(){
         for(String classId : getClasses()){
@@ -252,65 +163,44 @@ public class RenderableElement {
         getClasses().add(classId);
     }
 
+    public void setFocusable(boolean focusable){
+        this.canBeFocused = focusable;
+        if(!focusable) setFocused(false);
+    }
     public void setFocused(boolean focus){
         getUiFrame().trySetFocus(this,focus);
     }
-    public void setShouldCull(boolean shouldCull){
-        cull = shouldCull;
-    }
+
     //================= OTHER =========================
 
+    //================== METHODS ======================
 
+    //run if active, order nodes are run in is based of tree position
+    public void tick(int mouseX,int mouseY,float partialTick){
 
+    }
+    //run if active and visible, no guarantee of which order nodes are run in(based of layers)
+    public void render(GuiGraphicsExtractor guiGraphics, int mouseX,int mouseY, float partialTick){
 
-    //================== RUNTIME ======================
-    protected void run(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){
-        clearChildAdditionBuffer();
-        clearChildRemovalBuffer();
-
-        if(!isActive()) return;
-
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().mul(getPositioningMatrix());
-        guiGraphics.pose().mul(getTransformMatrix());
-
-        renderTick(guiGraphics,mouseX,mouseY,partialTick);
-
-        if(!isVisible()){
-            guiGraphics.pose().popMatrix();
-            return;
-        }
-
-        render(guiGraphics,mouseX,mouseY,partialTick);
-
-        if(shouldCull()) createCullRegion(guiGraphics);
-        runChildren(guiGraphics,mouseX,mouseY,partialTick);
-        if(shouldCull()) disableCullRegion(guiGraphics);
-
-        guiGraphics.pose().popMatrix();
     }
 
-    //run event when not active
-    public void renderTick(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){}
-    //run only when active
-    public void render(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){}
-    public void runChildren(GuiGraphicsExtractor guiGraphics,int mouseX,int mouseY, float partialTick){
-        for(RenderableElement child:getChildren()){
-            child.run(guiGraphics,mouseX,mouseY,partialTick);
-        }
-    }
 
-    public void onRemove(){}
+    public void onRemoved(){}
 
-    public void createCullRegion(GuiGraphicsExtractor guiGraphics){
-        Vector2f p1 = getGlobalPoint();
-        Vector2f p2 = getGlobalCornerPoint();
-        guiGraphics.enableScissor((int) p1.x, (int) p1.y, (int) p2.x, (int) p2.y);
-    }
-    public void disableCullRegion(GuiGraphicsExtractor guiGraphics){
-        guiGraphics.disableScissor();
-    }
+
     //====================== EVENTS ============================
+
+    //only run for the element that was changed, not for its children
+    @Override
+    protected void onTransformChanged(Set<TransformChange> changes){
+        if(changes.contains(TransformChange.POSITION)){
+            EventHandler.runEvent(new EasyEvent(this,EasyEvents.CHILD_POSITION_TRANSFORM_CHANGED_EVENT));
+            EventHandler.runForAllChildren(new EasyEvent(this,EasyEvents.ELEMENT_POSITION_TRANSFORM_CHANGED_EVENT),getUiFrame());
+        }
+        EventHandler.runEvent(new EasyEvent(this,EasyEvents.CHILD_TRANSFORM_CHANGED_EVENT));
+        EventHandler.runForAllChildren(new EasyEvent(this,EasyEvents.ELEMENT_TRANSFORM_CHANGED_EVENT),getUiFrame());
+    }
+
     public void addEventListener(String event, IEasyEventListener eventListener, EventPhase phase){
         if(phase == EventPhase.CAPTURE){
             captureListeners.computeIfAbsent(event,key -> new ArrayList<>()).addFirst(eventListener);
@@ -334,78 +224,86 @@ public class RenderableElement {
         return !children.isEmpty() || !childAdditionBuffer.isEmpty();
     }
 
+    /**
+     * the child is added at the start of the next frame tick. If it already has a parent it is moved over
+     */
     public void addChild(RenderableElement element){
+        RenderableElement oldParent = element.getParent();
+        if(oldParent == this){
+            childRemovalBuffer.remove(element);
+            if(children.contains(element) || childAdditionBuffer.contains(element)) return;
+        }else if(oldParent != null
+                && !oldParent.childAdditionBuffer.remove(element)
+                && !oldParent.childRemovalBuffer.contains(element)){
+            oldParent.childRemovalBuffer.add(element);
+        }
         element.setParent(this);
         childAdditionBuffer.add(element);
     }
     public void clearChildAdditionBuffer(){
-        children.addAll(childAdditionBuffer);
+        if(childAdditionBuffer.isEmpty()) return;
+        //listeners might add more children
+        List<RenderableElement> added = new ArrayList<>(childAdditionBuffer);
         childAdditionBuffer.clear();
-    }
-
-    public void clearChildRemovalBuffer(){
-        for(RenderableElement element : childRemovalBuffer){
-            element.onRemove();
-            element.removeChildren();
-            children.remove(element);
+        children.addAll(added);
+        getUiFrame().markRenderOrderDirty();
+        for(RenderableElement element : added){
+            getUiFrame().onElementAdded(element);
+            EventHandler.runForAllChildren(
+                    new EasyEvent(element, EasyEvents.ELEMENT_ADDED_EVENT),
+                    getUiFrame()
+            );
         }
+    }
+    public int getChildIndex(RenderableElement element){
+        return children.indexOf(element);
+    }
+    public void clearChildRemovalBuffer(){
+        if(childRemovalBuffer.isEmpty()) return;
+        List<RenderableElement> removed = new ArrayList<>(childRemovalBuffer);
         childRemovalBuffer.clear();
+        children.removeAll(removed);
+        getUiFrame().markRenderOrderDirty();
+        for(RenderableElement element : removed){
+            if(element.getParent() != this) continue; //moved to a different parent, not removed
+            getUiFrame().onElementRemoved(element);
+            element.setParent(null);
+            EventHandler.runForAllChildren(
+                    new EasyEvent(element, EasyEvents.ELEMENT_REMOVED_EVENT),
+                    getUiFrame()
+            );
+        }
     }
 
+    /**
+     * the child, and everything in it, is removed at the start of the next frame tick
+     */
+    public void removeChild(RenderableElement element){
+        if(element.getParent() != this) return;
+        if(childAdditionBuffer.remove(element)){
+            //was never part of the frame
+            getUiFrame().onElementRemoved(element);
+            element.setParent(null);
+        }else if(children.contains(element) && !childRemovalBuffer.contains(element)){
+            childRemovalBuffer.add(element);
+        }
+    }
     public void removeChildren(){
-        childRemovalBuffer.addAll(children);
+        for(RenderableElement child : getChildren()) removeChild(child);
     }
 
+    @Override
     public List<RenderableElement> getChildren(){
         ArrayList<RenderableElement> arrayList = new ArrayList<>();
         arrayList.addAll(children);
         arrayList.addAll(childAdditionBuffer);
         return arrayList;
     }
-
-    //TODO see if i can make more efficient
-    //order by z index. if z index match order by position in original list
-    public List<RenderableElement> getPriorityOrderedChildren(){
-        List<RenderableElement> orderedList = new ArrayList<>();
-        for (RenderableElement element : getChildren()){
-            if(!element.isActive()) continue;
-            //try insert into list
-            if(orderedList.isEmpty()) {
-                orderedList.add(element);
-                continue;
-            }
-            for(int i =0; i<orderedList.size();i++){
-                if(element.getTotalZIndex() > orderedList.get(i).getTotalZIndex()){
-                    orderedList.add(i,element);
-                    break;
-                }
-            }
-            //it has reached end of list, so it has the lowest priority
-            orderedList.add(element);
-        }
-        return orderedList;
+    public List<RenderableElement> getRenderableChildren(){
+        return children;
     }
 
 
-    /*
-        used to get the top most rendered element at a point.
-        mainly used for mouse click, move, release and pressed events
-     */
-    public RenderableElement getHighestPriorityChildWithBoundedPoint(GuiGraphicsExtractor guiGraphics,int x,int y){
-
-        RenderableElement element = null;
-        for(RenderableElement child : getPriorityOrderedChildren()){
-            RenderableElement result = child.getHighestPriorityChildWithBoundedPoint(guiGraphics,x,y);
-            if(result != null && (element == null || element.zIndex < result.zIndex)){
-                element = result;
-            }
-        }
-        //does not matter if element has higher z index because children have an auto +1
-        if( element == null && isPointBounded(guiGraphics,x,y)){
-            return this;
-        }
-        return element;
-    }
 }
 
 

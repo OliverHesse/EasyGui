@@ -4,6 +4,7 @@ import net.lucent.easygui.gui.RenderableElement;
 import net.lucent.easygui.gui.events.EasyEvents;
 import net.lucent.easygui.gui.events.EventPhase;
 import net.minecraft.client.input.MouseButtonEvent;
+import org.joml.Vector2i;
 
 public class EasyMouseEvent extends EasyEvent {
     private final MouseButtonEvent buttonEvent;
@@ -66,6 +67,7 @@ public class EasyMouseEvent extends EasyEvent {
 
     public MouseButtonEvent getMouseEvent(){return buttonEvent;}
     public boolean wasDoubleClicked(){return doubleClicked;}
+    public Vector2i getMousePosition(){return new Vector2i((int) this.x, (int) this.y);}
     public double getMouseX(){return this.x;}
     public double getMouseY(){return this.y;}
     public double getScrollX(){return this.scrollX;}

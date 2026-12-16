@@ -1,15 +1,12 @@
 package net.lucent.easygui.screen;
 
-import net.lucent.easygui.gui.UIFrame;
-import net.lucent.easygui.gui.events.EasyEvents;
+import net.lucent.easygui.gui.frame.UIFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NonNull;
 
 public class EasyScreen extends Screen implements IEasyScreen{
@@ -31,19 +28,16 @@ public class EasyScreen extends Screen implements IEasyScreen{
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         getUIFrame().run(graphics,mouseX,mouseY,a);
         super.extractRenderState(graphics,mouseX,mouseY,a);
+        getUIFrame().renderDeferredTooltip(graphics);
 
     }
 
 
+    //also called by minecraft on every resize
     @Override
     protected void init() {
+        super.init();
         getUIFrame().onWindowResize(Minecraft.getInstance());
-    }
-
-    @Override
-    public void resize(int width, int height) {
-        super.resize(width, height);
-        getUIFrame().onWindowResize(minecraft);
     }
 
     @Override
